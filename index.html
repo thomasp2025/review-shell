@@ -526,6 +526,11 @@ button {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* Before ours, the recommended candidate has its number lit. */
+.vig.rec .n {
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+}
 .vig-name {
   min-width: 0;
   font-size: 13px;
@@ -1204,12 +1209,14 @@ function player(formats, beats, late) {
     else if (total) fills[0].style.transform = `scaleX(${Math.min(1, f / total)})`;
   }
 
+  // Before ours, the recommended candidate of a tapped beat (its pick) comes
+  // up beside the reference at once; a tap on another, or on it, works as
+  // ever.
   function pick(i) {
     beat = i;
-    if (side) {
-      side = null;
-      build(beatStart());
-    }
+    shown();
+    const rec = i === null || entries.some((e) => e.ours) ? null : (entries.find((e) => e.verdict === "pick") ?? null);
+    if (side || rec) put(rec);
     segs.forEach((s, j) => {
       s.setAttribute("aria-pressed", String(j === i));
       if (i !== null && j !== i) s.setAttribute("data-dim", "");
@@ -1220,14 +1227,14 @@ function player(formats, beats, late) {
       seek(items[i].from / fps);
       if (!playing) setPlaying(true);
     }
-    shown();
   }
 
-  // The current version first: ours cut to the beat in the format on screen
-  // (before ours, the candidates picked), marked current. Then the
-  // candidates, numbered from 1, each in the format on screen when it was
-  // made in it, else in the first it was made in. A tap puts one on the
-  // stage beside the reference; tapped again, or current, brings ours back.
+  // The current version first, once there is one: ours cut to the beat in
+  // the format on screen, marked current. Then the candidates, numbered from
+  // 1, each in the format on screen when it was made in it, else in the
+  // first it was made in. Before ours, the pick (the one recommended) has its
+  // number lit. A tap puts one on the stage beside the reference; tapped
+  // again, or current, brings ours back.
   function shown() {
     for (const v of vigs.querySelectorAll("video")) seen.unobserve(v);
     vigs.replaceChildren();
@@ -1244,8 +1251,8 @@ function player(formats, beats, late) {
     const ours = late && b.ours?.[fmt.ratio] ? { name: b.component ?? "ours", ratio: fmt.ratio, src: b.ours[fmt.ratio], ours: true, id: "ours" } : null;
     // The same vignette keeps its id from one format to the next.
     const all = list.map((v, i) => ({ ...v, ...clip(v), id: `v${i}` }));
-    const current = ours ? [ours] : all.filter((v) => v.verdict === "pick");
-    const rest = ours ? all : all.filter((v) => v.verdict !== "pick");
+    const current = ours ? [ours] : [];
+    const rest = all;
     entries = [...current.map((c) => ({ ...c, mark: "current" })), ...rest.map((c, j) => ({ ...c, mark: String(j + 1) }))];
     const wide = rest.some((c) => c.ratio === "16:9");
     vigs.dataset.wide = String(wide);
@@ -1259,7 +1266,7 @@ function player(formats, beats, late) {
       );
       const el = h(
         "li",
-        { class: `vig${current ? " current" : ""}${current && !wide && e.ratio === "16:9" ? " span" : ""}`, title: e.note ?? "" },
+        { class: `vig${current ? " current" : ""}${!ours && e.verdict === "pick" ? " rec" : ""}${current && !wide && e.ratio === "16:9" ? " span" : ""}`, title: e.note ?? "" },
         button,
         e.docs ? h("a", { class: "vig-name", href: e.docs, target: "_blank", rel: "noopener" }, e.name) : h("span", { class: "vig-name" }, e.name),
       );
@@ -1282,19 +1289,23 @@ function player(formats, beats, late) {
   function choose(e) {
     const next = e.ours || (side && side.id === e.id) ? null : e;
     if (!next && !side) return;
+    put(next);
+    if (!playing) setPlaying(true);
+    const r = stage.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) stage.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // A vignette goes beside the reference, each in its own shape. On a
+  // format with no reference, the stage moves to one that has it: in the
+  // shape of the vignette, if the card has it.
+  function put(next) {
     side = next;
-    // A vignette goes beside the reference, each in its own shape. On a
-    // format with no reference, the stage moves to one that has it: in the
-    // shape of the vignette, if the card has it.
     const f = next && !fmt.reference ? (formats.find((x) => x.reference && x.ratio === next.ratio) ?? formats.find((x) => x.reference)) : null;
     if (f) setFormat(f, beatStart());
     else {
       build(beatStart());
       marks();
     }
-    if (!playing) setPlaying(true);
-    const r = stage.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > innerHeight) stage.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   build();
