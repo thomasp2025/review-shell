@@ -1,312 +1,614 @@
 <!doctype html>
-<!-- The review inbox as one file with nothing private in it. It keeps a
-     GitHub token in localStorage and reads the runs and their media from the
-     repo through the GitHub API, so it works opened as a local file. -->
+<!-- The adscn review inbox for the phone. Built by npm run shell from the
+     inbox page: do not edit here. It holds no private content: it keeps a
+     GitHub token on this device and reads the runs from the repo. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
-    <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>adscn review</title>
+    <meta name="referrer" content="no-referrer" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Review" />
+    <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAECElEQVR4nOzdvW4cVRjH4QOJUfxBEVFFuCUXAAVXgH0PgIRyC5ZyFUi5BSsScA9JWlJQQBF3TmvkNJYleyOvPWzMSJGo+E8cZ85ZR/M8tf2+0vqn2dlZyef22tp6gf/zaYFAHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDiJxEN0uS3Lr1u2Njc/v3FldWVkp76/ruvn8bDY7XSz+ueKvtN+4ubn54MFP21vf3b//VXl/+/svnzx9trv7+ODgoCzDJ0v5zz7r6xt3735RxnB8fPT69eydP9Z+448/fP/o0c9lDDs7D3/59bfS3K2Vlc9KWyP+nXqrq2uLxaLrLspN2jhiGb3t7a3Dw1cv9vZKW62vHP21/d69L8vYDg//Tlf79hv7d5O//vyjjO3rb75t/P7S+oa0f9cvFQyMbb+xv88oFVQaO6B1HP39YKlgYGz7jf0daKmg0tgBrT+tXO+TwoeMbb/xep9N3qnS2AGecxCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDqLWcXRdVyoYGNt+4/7+y1JBpbEDWscxn5+VCgbGtt/45OmzUkGlsQNaxzGbnZYKBsa237i7+7hUUGnsgNbnrVxevlksFqura2U8x8dH5+fzcmM2npycHB6+2t7eKuPZ2Xn4+/Pnpa0lHMbTdRcj/rWucm5S+40v9vZG7GNZJzUt5xiv4oy3K5joGW98FDznIBIHkTiIxEEkDiJxEImDqPXRof+ZwkOw9hvHtZyHYCMeLn+Vh9kT2Ti6JXy3MuKr1uu/Mem/N+m/PSnT3lhD63uO/ko74qv2Vj+wH1smvLGS1nH078GlgoGxU9hYSes4+ruzUsHA2ClsrKT1lep69+0fMnYKGyvxnINIHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRC1jqPrulLBwNgpbKykdRzz+VmpYGDsFDZW0jqO2ey0VDAwdgobK2l93srl5ZsRj5V/6/j46Px8Xia8sZIlHMbTdRcjvnZXOcVoChtrWNpZ9s54q7FxXEuLg5vPcw4icRCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRCJg0gcROIgEgeROIjEQfQvAAAA//99QoeVAAAABklEQVQDAM+W51AbhmWjAAAAAElFTkSuQmCC" />
+    <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAECElEQVR4nOzdvW4cVRjH4QOJUfxBEVFFuCUXAAVXgH0PgIRyC5ZyFUi5BSsScA9JWlJQQBF3TmvkNJYleyOvPWzMSJGo+E8cZ85ZR/M8tf2+0vqn2dlZyef22tp6gf/zaYFAHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDiJxEN0uS3Lr1u2Njc/v3FldWVkp76/ruvn8bDY7XSz+ueKvtN+4ubn54MFP21vf3b//VXl/+/svnzx9trv7+ODgoCzDJ0v5zz7r6xt3735RxnB8fPT69eydP9Z+448/fP/o0c9lDDs7D3/59bfS3K2Vlc9KWyP+nXqrq2uLxaLrLspN2jhiGb3t7a3Dw1cv9vZKW62vHP21/d69L8vYDg//Tlf79hv7d5O//vyjjO3rb75t/P7S+oa0f9cvFQyMbb+xv88oFVQaO6B1HP39YKlgYGz7jf0daKmg0tgBrT+tXO+TwoeMbb/xep9N3qnS2AGecxCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDqLWcXRdVyoYGNt+4/7+y1JBpbEDWscxn5+VCgbGtt/45OmzUkGlsQNaxzGbnZYKBsa237i7+7hUUGnsgNbnrVxevlksFqura2U8x8dH5+fzcmM2npycHB6+2t7eKuPZ2Xn4+/Pnpa0lHMbTdRcj/rWucm5S+40v9vZG7GNZJzUt5xiv4oy3K5joGW98FDznIBIHkTiIxEEkDiJxEImDqPXRof+ZwkOw9hvHtZyHYCMeLn+Vh9kT2Ti6JXy3MuKr1uu/Mem/N+m/PSnT3lhD63uO/ko74qv2Vj+wH1smvLGS1nH078GlgoGxU9hYSes4+ruzUsHA2ClsrKT1lep69+0fMnYKGyvxnINIHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRC1jqPrulLBwNgpbKykdRzz+VmpYGDsFDZW0jqO2ey0VDAwdgobK2l93srl5ZsRj5V/6/j46Px8Xia8sZIlHMbTdRcjvnZXOcVoChtrWNpZ9s54q7FxXEuLg5vPcw4icRCJg0gcROIgEgeROIjEQSQOInEQiYNIHETiIBIHkTiIxEEkDiJxEImDSBxE4iASB5E4iMRBJA4icRCJg0gcROIgEgeROIjEQfQvAAAA//99QoeVAAAABklEQVQDAM+W51AbhmWjAAAAAElFTkSuQmCC" />
+    <title>Review · adscn</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
     <style>
-      :root {
-        --taste-ground: #0a0a0b;
-        --taste-panel: #131315;
-        --taste-track: #1b1b1e;
-        --taste-selected: #26262a;
-        --taste-ink: #f4f3f0;
-        --taste-ink-body: #cfceca;
-        --taste-ink-soft: #8e8d94;
-        --taste-ink-faint: #5f5e65;
-        --taste-scrim: rgba(10, 10, 11, 0.82);
-        --taste-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-        --taste-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-        --taste-radius: 20px;
-        --taste-radius-inner: 12px;
-        --taste-radius-control: 8px;
-        --taste-ease: cubic-bezier(0.4, 0, 0.2, 1);
-      }
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-      }
-      [hidden] {
-        display: none !important;
-      }
-      html {
-        background: var(--taste-ground);
-        color: var(--taste-ink-body);
-        font-family: var(--taste-sans);
-        font-size: 15px;
-        line-height: 24px;
-        -webkit-font-smoothing: antialiased;
-        -webkit-text-size-adjust: 100%;
-        text-size-adjust: 100%;
-        -webkit-tap-highlight-color: transparent;
-      }
-      body {
-        max-width: 1232px;
-        margin: 0 auto;
-        padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
-          calc(48px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
-      }
-      button {
-        font: inherit;
-        color: inherit;
-        cursor: pointer;
-      }
-      .top {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        height: 52px;
-        font-size: 16px;
-        font-weight: 500;
-        letter-spacing: -0.03em;
-      }
-      .mark {
-        color: var(--taste-ink);
-      }
-      .mark-sub {
-        color: var(--taste-ink-faint);
-      }
-      .note {
-        margin: 8px 0 0;
-        max-width: 680px;
-        color: var(--taste-ink-soft);
-        overflow-wrap: anywhere;
-      }
-      .note.mono {
-        font-family: var(--taste-mono);
-        font-size: 12px;
-        line-height: 18px;
-      }
+:root {
+  --taste-ground: #0a0a0b;
+  --taste-panel: #131315;
+  --taste-track: #1b1b1e;
+  --taste-selected: #26262a;
+  --taste-ink: #f4f3f0;
+  --taste-ink-body: #cfceca;
+  --taste-ink-soft: #8e8d94;
+  --taste-ink-faint: #5f5e65;
+  --taste-scrim: rgba(10, 10, 11, 0.82);
+  --taste-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --taste-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --taste-radius: 20px;
+  --taste-radius-inner: 12px;
+  --taste-radius-control: 8px;
+  --taste-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
 
-      /* The token gate: one line and one field. */
-      .gate {
-        display: grid;
-        gap: 12px;
-        max-width: 680px;
-        margin: 8px 0 0;
-      }
-      .gate p {
-        margin: 0;
-        color: var(--taste-ink-body);
-      }
-      .gate input {
-        width: 100%;
-        height: 48px;
-        padding: 0 14px;
-        border: 0;
-        border-radius: var(--taste-radius-inner);
-        background: var(--taste-track);
-        color: var(--taste-ink);
-        font-family: var(--taste-mono);
-        font-size: 16px;
-        outline: none;
-      }
-      .gate input:focus {
-        background: var(--taste-selected);
-      }
+/* The review inbox. Every colour, face, radius and ease is a variable from
+   taste.md (served as /taste.css); sizes follow its Rules. Phone first. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--taste-ground);
+  color: var(--taste-ink-body);
+  font-family: var(--taste-sans);
+  font-size: 15px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+/* One column, 16 from the edge, clear of the notch and the home bar when
+   it runs from the home screen. Wide, so the ads are big on a laptop. */
+body {
+  max-width: 1232px;
+  margin: 0 auto;
+  padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+    calc(48px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+:focus-visible {
+  outline: 2px solid rgba(244, 243, 240, 0.55);
+  outline-offset: 2px;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
 
-      .runs {
-        display: grid;
-        gap: 12px;
-      }
-      .card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
-        padding: 16px;
-        border-radius: var(--taste-radius);
-        background: var(--taste-panel);
-      }
-      .head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-      }
-      .name {
-        margin: 0;
-        min-width: 0;
-        font-size: 22px;
-        line-height: 28px;
-        font-weight: 500;
-        letter-spacing: -0.02em;
-        color: var(--taste-ink);
-        overflow-wrap: anywhere;
-      }
-      .chip {
-        flex-shrink: 0;
-        display: inline-flex;
-        align-items: center;
-        height: 26px;
-        padding: 0 10px;
-        border-radius: var(--taste-radius-control);
-        background: var(--taste-track);
-        font-family: var(--taste-mono);
-        font-size: 11px;
-        line-height: 16px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--taste-ink-soft);
-      }
-      .branch {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 4px 12px;
-        margin: -6px 0 0;
-        font-family: var(--taste-mono);
-        font-size: 12px;
-        line-height: 18px;
-        color: var(--taste-ink-faint);
-      }
-      .branch code {
-        min-width: 0;
-        font: inherit;
-        color: var(--taste-ink-soft);
-        overflow-wrap: anywhere;
-        -webkit-user-select: all;
-        user-select: all;
-      }
-      .problem {
-        margin: 0;
-        font-family: var(--taste-mono);
-        font-size: 12px;
-        line-height: 18px;
-        color: var(--taste-ink-soft);
-        overflow-wrap: anywhere;
-      }
+/* The wordmark, as on the site, and the page it is. */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 52px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.mark {
+  color: var(--taste-ink);
+}
+.mark-sub {
+  color: var(--taste-ink-faint);
+}
+.runs {
+  display: grid;
+  gap: 12px;
+}
+.empty {
+  margin: 8px 0 0;
+  color: var(--taste-ink-soft);
+}
 
-      /* The contact sheet, each cell numbered large in its corner. */
-      .sheet {
-        position: relative;
-        justify-self: center;
-        width: min(100%, calc((100vh - 96px) * var(--sar)));
-        width: min(100%, calc((100svh - 96px) * var(--sar)));
-        aspect-ratio: var(--sar);
-        container-type: inline-size;
-        border-radius: var(--taste-radius-inner);
-        overflow: hidden;
-        background: var(--taste-ground);
-      }
-      .sheet img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-      }
-      .cells {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-        grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .cells li {
-        position: relative;
-      }
-      .n {
-        position: absolute;
-        top: 6px;
-        left: 6px;
-        min-width: 1.3em;
-        padding: 0.12em 0.28em;
-        border-radius: var(--taste-radius-control);
-        background: var(--taste-scrim);
-        font-size: 26px;
-        font-size: max(24px, min(56px, calc(100cqw / var(--cols) * 0.26)));
-        line-height: 1;
-        font-weight: 500;
-        letter-spacing: -0.03em;
-        font-variant-numeric: tabular-nums;
-        text-align: center;
-        color: var(--taste-ink);
-      }
+/* The run card */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--taste-radius);
+  background: var(--taste-panel);
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.name {
+  margin: 0;
+  min-width: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--taste-ink);
+  overflow-wrap: anywhere;
+}
+/* Only on a card for a review.json that breaks the contract: invalid. */
+.chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-track);
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--taste-ink-faint);
+}
+/* The branch names the Claude session to open. A long press selects it whole. */
+.branch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: -6px 0 0;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--taste-ink-faint);
+}
+.branch code {
+  min-width: 0;
+  font: inherit;
+  color: var(--taste-ink-soft);
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.problem {
+  margin: 0;
+  max-width: 680px;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+  overflow-wrap: anywhere;
+}
 
-      /* The player: the format switch, then the reference and ours side by side. */
-      .player {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
-      }
-      .seg {
-        justify-self: start;
-        display: inline-flex;
-        gap: 2px;
-        padding: 3px;
-        border-radius: var(--taste-radius-inner);
-        background: var(--taste-track);
-      }
-      .seg button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        height: 38px;
-        padding: 0 16px;
-        border: 0;
-        border-radius: 9px;
-        background: transparent;
-        font-size: 13px;
-        line-height: 16px;
-        font-weight: 500;
-        color: var(--taste-ink-soft);
-        transition: color 150ms var(--taste-ease), background-color 150ms var(--taste-ease);
-      }
-      .seg button[aria-pressed="true"] {
-        background: var(--taste-selected);
-        color: var(--taste-ink);
-      }
-      .stage {
-        container-type: inline-size;
-        display: flex;
-        justify-content: center;
-        gap: 8px;
-      }
-      .pane {
-        display: grid;
-        min-width: 0;
-        gap: 6px;
-        margin: 0;
-        width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100vh - 140px) * var(--a)));
-        width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100svh - 140px) * var(--a)));
-      }
-      .pane video {
-        display: block;
-        width: 100%;
-        aspect-ratio: var(--a);
-        object-fit: cover;
-        border-radius: var(--taste-radius-control);
-        background: var(--taste-ground);
-      }
-      .label {
-        font-family: var(--taste-mono);
-        font-size: 11px;
-        line-height: 16px;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: var(--taste-ink-faint);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      @media (max-width: 599px) {
-        .stage {
-          margin: 0 -16px;
-        }
-        .pane:first-child .label {
-          padding-left: 4px;
-        }
-      }
+/* The contact sheet: a grid of buttons over the image, one per cell, each
+   numbered large in its corner. A tap opens the cell full screen. */
+.sheet {
+  position: relative;
+  justify-self: center;
+  width: min(100%, calc((100vh - 96px) * var(--sar)));
+  width: min(100%, calc((100svh - 96px) * var(--sar)));
+  container-type: inline-size;
+  border-radius: var(--taste-radius-inner);
+  overflow: hidden;
+  background: var(--taste-ground);
+}
+.sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transition: background-color 150ms var(--taste-ease);
+}
+.cell:active {
+  background: rgba(244, 243, 240, 0.08);
+}
+.n {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 1.3em;
+  padding: 0.12em 0.28em;
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-scrim);
+  font-size: 26px;
+  font-size: max(24px, min(56px, calc(100cqw / var(--cols) * 0.26)));
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--taste-ink);
+}
+
+/* One candidate full screen: the cell cut from the sheet, its number, the
+   ground all round. Tap closes it, a swipe steps to the next. */
+.zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--taste-ground);
+  touch-action: none;
+}
+.zoom[hidden] {
+  display: none;
+}
+.zoom-frame {
+  position: relative;
+  width: min(100%, calc((100vh - 32px) * var(--ar, 0.5625)));
+  width: min(100%, calc((100svh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * var(--ar, 0.5625)));
+  aspect-ratio: var(--ar, 0.5625);
+  border-radius: var(--taste-radius-inner);
+  background-repeat: no-repeat;
+}
+.zoom .n {
+  top: 10px;
+  left: 10px;
+  font-size: 40px;
+}
+
+/* The player: the format switch, the reference and ours as big as the
+   screen allows, then the beat strip. */
+.player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.seg {
+  justify-self: start;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-track);
+}
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--taste-ink-soft);
+  transition: color 150ms var(--taste-ease), background-color 150ms var(--taste-ease);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--taste-selected);
+  color: var(--taste-ink);
+}
+/* --n videos of shape --a side by side, each as wide as its share of the
+   card or as tall as the screen less the strip, whichever is less. */
+.stage {
+  container-type: inline-size;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  scroll-margin-top: 12px;
+}
+.pane {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100vh - 190px) * var(--a)));
+  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100svh - 190px) * var(--a)));
+}
+/* The box takes the video's own format, so cover fills it to the edge with
+   no sliver of ground at a rounded corner. */
+.pane video,
+.vig-clip video {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--a);
+  object-fit: cover;
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-ground);
+}
+.label {
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--taste-ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Player row, as on the site: play, the beats as the scrubber, All */
+.strip {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 44px;
+}
+.strip-play {
+  flex: none;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+  transition: background-color 150ms var(--taste-ease);
+}
+.strip-beats {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+}
+.strip-beat {
+  container-type: inline-size;
+  position: relative;
+  flex-basis: 0;
+  min-width: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--taste-track);
+  overflow: hidden;
+  text-align: left;
+  transition: background-color 150ms var(--taste-ease);
+}
+.strip-beat:first-child {
+  border-radius: var(--taste-radius-inner) 4px 4px var(--taste-radius-inner);
+}
+.strip-beat:last-child {
+  border-radius: 4px var(--taste-radius-inner) var(--taste-radius-inner) 4px;
+}
+.strip-whole {
+  flex: 1;
+  border-radius: var(--taste-radius-inner);
+}
+.strip-beat[aria-pressed="true"] {
+  background: var(--taste-selected);
+}
+.strip-bar {
+  position: absolute;
+  inset: 0;
+}
+.strip-fill {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: rgba(244, 243, 240, 0.1);
+}
+.strip-label {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 44px;
+  white-space: nowrap;
+  color: var(--taste-ink-soft);
+}
+.bi {
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--taste-ink-faint);
+}
+.bn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A short beat shows its number alone. */
+@container (max-width: 64px) {
+  .strip-label {
+    justify-content: center;
+    padding: 0;
+  }
+  .strip-label .bn {
+    display: none;
+  }
+}
+.strip-beat[aria-pressed="true"] .strip-label,
+.strip-beat[aria-pressed="true"] .bi {
+  color: var(--taste-ink);
+}
+.strip-beat[data-dim] .strip-label {
+  color: var(--taste-ink-faint);
+}
+.strip-all {
+  flex: none;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-track);
+  font-size: 13px;
+  color: var(--taste-ink-soft);
+  transition: color 150ms var(--taste-ease), background-color 150ms var(--taste-ease);
+}
+.strip-all[aria-pressed="true"] {
+  background: var(--taste-selected);
+  color: var(--taste-ink);
+}
+
+/* The looped beat's vignettes, as at the audition: the current version
+   first, then each candidate looping, numbered large, with its name. */
+.vignettes[hidden] {
+  display: none;
+}
+.vignettes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, calc(50% - 6px)), 1fr));
+  gap: 16px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vignettes[data-wide="true"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+}
+/* A wide current among tall candidates takes two columns. */
+.vig.span {
+  grid-column: span 2;
+}
+/* The clip is the button that puts the vignette on the stage. */
+.vig-clip {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.vig-clip .n {
+  font-size: 22px;
+}
+/* The vignette on the stage sits on the picked grey. The current version
+   has a word for a number. */
+.vig {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  border-radius: calc(var(--taste-radius-control) + 6px);
+  transition: background-color 150ms var(--taste-ease);
+}
+.vig.on {
+  background: var(--taste-selected);
+}
+.vig.on video {
+  background: var(--taste-selected);
+}
+.vig.current .n {
+  padding: 0 8px;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 26px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.vig-name {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vig.on .vig-name {
+  color: var(--taste-ink);
+}
+
+@media (hover: hover) {
+  .seg button:hover,
+  .strip-all:hover,
+  .strip-beat:hover .strip-label {
+    color: var(--taste-ink);
+  }
+  .strip-beat:hover {
+    background: var(--taste-selected);
+  }
+  .strip-play:hover {
+    background: var(--taste-ink-body);
+  }
+  .vig-name:hover {
+    color: var(--taste-ink);
+  }
+}
+
+@media (min-width: 561px) {
+  .card {
+    padding: 20px;
+  }
+  .runs {
+    gap: 16px;
+  }
+}
+/* On a phone the format switch spans the card, even targets for a thumb,
+   and the videos reach the card edges. */
+@media (max-width: 560px) {
+  .seg {
+    justify-self: stretch;
+  }
+  .seg button {
+    flex: 1;
+  }
+  .stage {
+    margin: 0 -16px;
+  }
+  .strip-label {
+    justify-content: center;
+    padding: 0;
+  }
+  .strip-label .bn {
+    display: none;
+  }
+}
+
+/* The token field: one line and one field. */
+.gate {
+  display: grid;
+  gap: 12px;
+  max-width: 680px;
+  margin: 8px 0 0;
+}
+.gate p {
+  margin: 0;
+}
+.gate input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-track);
+  color: var(--taste-ink);
+  font-family: var(--taste-mono);
+  font-size: 16px;
+  outline: none;
+}
+.gate input:focus {
+  background: var(--taste-selected);
+}
+.status {
+  margin: 8px 0 0;
+  max-width: 680px;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+  overflow-wrap: anywhere;
+}
+[hidden] {
+  display: none !important;
+}
     </style>
   </head>
   <body>
@@ -314,392 +616,793 @@
       <span class="mark">adscn</span>
       <span class="mark-sub">review</span>
     </header>
-    <noscript><p class="note">This view does not run scripts. Open the file in a browser.</p></noscript>
+    <noscript><p class="status">This view does not run scripts. Open the page in a browser.</p></noscript>
     <form id="gate" class="gate" hidden>
       <p>Paste a GitHub token that can read thomasp2025/adscn.</p>
-      <input
-        id="token"
-        type="password"
-        autocomplete="off"
-        autocapitalize="off"
-        autocorrect="off"
-        spellcheck="false"
-        enterkeyhint="go"
-        aria-label="GitHub token"
-      />
+      <input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="GitHub token" />
     </form>
-    <p id="status" class="note mono" hidden></p>
+    <p id="status" class="status" hidden></p>
     <main id="runs" class="runs"></main>
-    <script>
-      "use strict";
-      // Where the runs live: each review/<run>/review.json with its media
-      // beside it, on a branch of the private repo.
-      const REPO = "thomasp2025/adscn";
-      const BRANCH = "review-data";
-      const DIR = "review";
-      const KEY = "adscn-review-token";
-      const API = `https://api.github.com/repos/${REPO}`;
-      const FORMATS = ["9:16", "1:1", "16:9"];
-      const TYPES = { mp4: "video/mp4", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+    <p id="empty" class="empty" hidden>No runs yet.</p>
+    <div id="zoom" class="zoom" hidden>
+      <div class="zoom-frame"><span class="n"></span></div>
+    </div>
+    <script type="module">
+// The phone page: the review inbox (inbox.js, which follows this in the built
+// page) reading GitHub instead of npm run inbox. scripts/build-shell.ts makes
+// it one file and publishes it at thomasp2025.github.io/review-shell. Nothing
+// private is in it: it keeps a GitHub token on the device and reads every
+// branch review/<template> of the repo through the API, each one a run that
+// npm run review -- <stage> ... --push put there. Media come as blobs, by hash.
 
-      const $ = (id) => document.getElementById(id);
-      const gate = $("gate");
-      const field = $("token");
-      const status = $("status");
-      const runs = $("runs");
+const REPO = "thomasp2025/adscn";
+const PREFIX = "review/";
+const KEY = "adscn-review-token";
+const API = `https://api.github.com/repos/${REPO}`;
+const RAW = "application/vnd.github.raw";
+const SHELL_FORMATS = ["9:16", "1:1", "16:9"];
+const SHELL_STAGES = ["measuring", "auditioning", "building", "rendering", "ready", "approved"];
+const MIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
-      // The token. If storage is refused it lasts until the page closes.
-      let memory = "";
-      const token = {
-        get() {
-          try {
-            return localStorage.getItem(KEY) || memory;
-          } catch {
-            return memory;
-          }
-        },
-        set(v) {
-          memory = v;
-          try {
-            localStorage.setItem(KEY, v);
-          } catch {}
-        },
-        clear() {
-          memory = "";
-          try {
-            localStorage.removeItem(KEY);
-          } catch {}
-        },
+const gate = document.getElementById("gate");
+const field = document.getElementById("token");
+const status = document.getElementById("status");
+
+// The token. If storage is refused it lasts until the page closes.
+let held = "";
+const token = {
+  get() {
+    try {
+      return localStorage.getItem(KEY) || held;
+    } catch {
+      return held;
+    }
+  },
+  set(v) {
+    held = v;
+    try {
+      localStorage.setItem(KEY, v);
+    } catch {}
+  },
+  clear() {
+    held = "";
+    try {
+      localStorage.removeItem(KEY);
+    } catch {}
+  },
+};
+if (location.hash === "#forget") {
+  token.clear();
+  try {
+    history.replaceState(null, "", location.pathname);
+  } catch {}
+}
+
+// One GitHub API call with the token.
+async function gh(path, accept = "application/vnd.github+json") {
+  const r = await fetch(path.startsWith("https:") ? path : path ? `${API}/${path}` : API, {
+    headers: { Authorization: `Bearer ${token.get()}`, Accept: accept },
+  });
+  if (!r.ok) {
+    const e = new Error(`GitHub said ${r.status}`);
+    e.status = r.status;
+    e.spent = r.headers.get("x-ratelimit-remaining") === "0";
+    throw e;
+  }
+  return r;
+}
+
+// A file of a run is a key, gh:<hash>.<ext>, until it is fetched; then an
+// object URL. Each hash is fetched once.
+const blobs = new Map(); // key -> Promise<url>
+const ready = new Map(); // key -> url
+function resolve(key) {
+  if (!blobs.has(key)) {
+    const [, sha, ext] = key.match(/^gh:([0-9a-f]+)\.(\w+)$/) ?? [];
+    const p = gh(`git/blobs/${sha}`, RAW)
+      .then((r) => r.arrayBuffer())
+      .then((b) => {
+        const url = URL.createObjectURL(new Blob([b], { type: MIME[ext] ?? "application/octet-stream" }));
+        ready.set(key, url);
+        return url;
+      });
+    p.catch(() => blobs.delete(key));
+    blobs.set(key, p);
+  }
+  return blobs.get(key);
+}
+
+// What video() in inbox.js calls for its src. No #t on a blob: the first
+// frame comes from a seek once the size is known, unless the player seeked.
+function source(v, src, at) {
+  const set = (url) => {
+    if (at > 0) v.addEventListener("loadedmetadata", () => v.currentTime < 0.01 && (v.currentTime = at), { once: true });
+    v.src = url;
+  };
+  if (!src.startsWith("gh:")) set(`${src}#t=${at.toFixed(2)}`);
+  else if (ready.has(src)) set(ready.get(src));
+  else resolve(src).then(set, () => v.setAttribute("data-failed", ""));
+}
+
+// Titles as the site shows them, from the registry on main.
+let titles = null;
+async function loadTitles() {
+  if (titles) return titles;
+  try {
+    const reg = await (await gh("contents/registry.json?ref=main", RAW)).json();
+    titles = Object.fromEntries((reg.items ?? []).filter((i) => i.title).map((i) => [i.name, i.title]));
+  } catch {
+    titles = {};
+  }
+  return titles;
+}
+
+// One branch, one run: review.json at its root, its files beside it.
+async function readBranch(name, sha) {
+  try {
+    const tree = await (await gh(`git/trees/${sha}?recursive=1`)).json();
+    const files = new Map(tree.tree.filter((t) => t.type === "blob").map((t) => [t.path, t]));
+    const rj = files.get("review.json");
+    if (!rj) return { problem: { where: name, message: "No review.json at the root of the branch." } };
+    let f;
+    try {
+      f = JSON.parse(await (await gh(`git/blobs/${rj.sha}`, RAW)).text());
+    } catch (e) {
+      if (e.status) throw e;
+      return { problem: { where: name, message: `review.json does not parse: ${e.message}` } };
+    }
+    const bad = [
+      typeof f.template !== "string" && "template",
+      typeof f.branch !== "string" && "branch",
+      !SHELL_STAGES.includes(f.stage) && "stage",
+      !Date.parse(f.updated) && "updated",
+      (typeof f.assets !== "object" || !f.assets) && "assets",
+    ].filter(Boolean);
+    if (bad.length) return { problem: { where: f.branch ?? name, message: `review.json has no good ${bad.join(", ")}.` } };
+    const missing = [];
+    const key = (rel) => {
+      const clean = String(rel).replace(/^\.\//, "");
+      const t = clean.split("/").includes("..") ? null : files.get(clean);
+      if (!t) {
+        missing.push(rel);
+        return "";
+      }
+      return `gh:${t.sha}.${clean.split(".").pop().toLowerCase()}`;
+    };
+    const keys = (m = {}) => Object.fromEntries(SHELL_FORMATS.filter((r) => m[r]).map((r) => [r, key(m[r])]));
+    const a = f.assets;
+    const run = {
+      slug: name.slice(PREFIX.length),
+      template: f.template,
+      title: (await loadTitles())[f.template] ?? f.template.replace(/-/g, " "),
+      branch: f.branch,
+      stage: f.stage,
+      updated: f.updated,
+    };
+    if (a.sheet) run.sheet = { src: key(a.sheet.image), columns: a.sheet.columns, count: a.sheet.count };
+    const formats = SHELL_FORMATS.filter((r) => a.ours?.[r] || a.reference?.[r]).map((ratio) => ({
+      ratio,
+      ...(a.ours?.[ratio] ? { ours: key(a.ours[ratio]) } : {}),
+      ...(a.reference?.[ratio] ? { reference: key(a.reference[ratio]) } : {}),
+    }));
+    if (formats.length) run.formats = formats;
+    if (f.beats) {
+      run.beats = {
+        fps: f.beats.fps,
+        items: f.beats.items.map(({ ours, vignettes, ...b }) => ({
+          ...b,
+          ...(ours ? { ours: keys(ours) } : {}),
+          ...(vignettes?.length ? { vignettes: vignettes.map((v) => ({ ...v, clips: keys(v.clips) })) } : {}),
+        })),
       };
-      if (location.hash === "#forget") {
-        token.clear();
-        try {
-          history.replaceState(null, "", location.pathname);
-        } catch {}
-      }
+    }
+    if (missing.length) return { problem: { where: f.branch, message: `missing ${missing.join(", ")}` } };
+    // What the card shows first comes before it is drawn: the sheet, and the
+    // first format. The rest comes when it is asked for.
+    const late = run.stage === "ready" || run.stage === "approved";
+    const first = [run.stage === "auditioning" && run.sheet?.src, formats[0]?.reference, late && formats[0]?.ours].filter(Boolean);
+    await Promise.all(first.map(resolve));
+    if (run.sheet) run.sheet.src = await resolve(run.sheet.src);
+    return { run };
+  } catch (e) {
+    if (e.status === 401 || e.spent) throw e;
+    return { problem: { where: name, message: e.message } };
+  }
+}
 
-      function h(tag, attrs = {}, ...kids) {
-        const el = document.createElement(tag);
-        for (const [k, v] of Object.entries(attrs)) {
-          if (v === undefined || v === null || v === false) continue;
-          if (k === "style") for (const [p, x] of Object.entries(v)) el.style.setProperty(p, x);
-          else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-          else el.setAttribute(k, v === true ? "" : v);
-        }
-        el.append(...kids.filter((k) => k !== null && k !== undefined));
-        return el;
-      }
+// Every branch review/*, read again only when it moved.
+const branches = new Map(); // ref -> { sha, item }
+let busy = false;
+async function shellLoad() {
+  if (!token.get()) return ask();
+  if (busy) return;
+  busy = true;
+  try {
+    const refs = await (await gh(`git/matching-refs/heads/${PREFIX}`)).json();
+    const live = new Set(refs.map((r) => r.ref));
+    await Promise.all(
+      refs.map(async (r) => {
+        if (branches.get(r.ref)?.sha === r.object.sha) return;
+        const item = await readBranch(r.ref.slice("refs/heads/".length), r.object.sha);
+        branches.set(r.ref, { sha: r.object.sha, item });
+      }),
+    );
+    for (const k of [...branches.keys()]) if (!live.has(k)) branches.delete(k);
+    const items = [...branches.values()].map((b) => b.item);
+    gate.hidden = true;
+    say("");
+    render({
+      runs: items.filter((i) => i.run).map((i) => i.run).sort((x, y) => Date.parse(y.updated) - Date.parse(x.updated)),
+      problems: items.filter((i) => i.problem).map((i) => i.problem),
+    });
+  } catch (e) {
+    if (e.status === 401) {
+      token.clear();
+      ask(`${e.message}: the token was refused.`);
+    } else if (e.spent) {
+      say(`${e.message}: the rate limit is spent. Try again in an hour.`);
+    } else if (e.status === 404 || e.status === 403) {
+      // Keep the token, so a token fixed on GitHub works on reload, and show
+      // the field for a new one.
+      ask(await why(e));
+    } else if (!cards.size) {
+      say(e.message || "No network.");
+    }
+  } finally {
+    busy = false;
+  }
+}
 
-      function ago(iso) {
-        const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-        if (!(m >= 0)) return "";
-        if (m < 1) return "just now";
-        if (m < 60) return `${m}m ago`;
-        if (m < 60 * 24) return `${Math.round(m / 60)}h ago`;
-        return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-      }
+// A 404 or 403: can the token see the repo at all?
+async function why(e) {
+  try {
+    await gh("");
+  } catch (r) {
+    if (r.status === 404 || r.status === 403) return `${r.message}: this token cannot see ${REPO}. Give it access to adscn.`;
+    return r.message;
+  }
+  return `${e.message}: this token sees adscn but not its files. Set Contents to Read-only.`;
+}
 
-      // One GitHub API call with the token. Media come raw.
-      async function gh(path, accept = "application/vnd.github+json") {
-        const r = await fetch(path ? `${API}/${path}` : API, {
-          headers: { Authorization: `Bearer ${token.get()}`, Accept: accept },
-        });
-        if (!r.ok) {
-          const e = new Error(`GitHub said ${r.status}`);
-          e.status = r.status;
-          e.spent = r.headers.get("x-ratelimit-remaining") === "0";
-          throw e;
-        }
-        return r;
-      }
+function say(text) {
+  status.textContent = text;
+  status.hidden = !text;
+}
 
-      // Each blob once: a file that did not change keeps its object URL.
-      const blobs = new Map();
-      function blobUrl(file) {
-        if (!blobs.has(file.sha)) {
-          const ext = file.path.split(".").pop().toLowerCase();
-          const p = gh(`git/blobs/${file.sha}`, "application/vnd.github.raw")
-            .then((r) => r.arrayBuffer())
-            .then((b) => URL.createObjectURL(new Blob([b], { type: TYPES[ext] || "application/octet-stream" })));
-          p.catch(() => blobs.delete(file.sha));
-          blobs.set(file.sha, p);
-        }
-        return blobs.get(file.sha);
-      }
+// The field for a token, with what went wrong. The cards go: they are the
+// repo's, and the token no longer reads them.
+function ask(text = "") {
+  for (const c of cards.values()) drop(c.el);
+  cards.clear();
+  branches.clear();
+  empty.hidden = true;
+  say(text);
+  if (gate.hidden) {
+    gate.hidden = false;
+    field.value = "";
+  }
+}
 
-      // Videos play only while on screen; a sheet loads as its card comes near.
-      const visible = new WeakSet();
-      const seen = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries) {
-            const v = e.target;
-            if (e.isIntersecting) {
-              visible.add(v);
-              play(v);
-            } else {
-              visible.delete(v);
-              v.pause();
-            }
-          }
-        },
-        { threshold: 0.25 },
+function accept(v) {
+  v = v.trim();
+  if (!v) return;
+  token.set(v);
+  gate.hidden = true;
+  field.value = "";
+  field.blur();
+  say("");
+  load();
+}
+gate.addEventListener("submit", (e) => {
+  e.preventDefault();
+  accept(field.value);
+});
+// A pasted token is taken at once, no button.
+field.addEventListener("input", () => {
+  if (/^(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}$/.test(field.value.trim())) accept(field.value);
+});
+
+// The review inbox page. Reads /runs.json (npm run inbox) and draws one card
+// per run, newest first. Written once: a run posts with npm run review and
+// never changes this file. View only: picks, approvals and notes happen in
+// the Claude session for the branch.
+//
+// Made for Safari on a phone: videos are muted, inline and looping, and pause
+// off screen. The player sets the reference beside ours in step, one format
+// at a time, with the beats under it as on the site: tap one to loop it and
+// see its vignettes, the Remocn candidates modeled from that beat, after the
+// current version. The list reloads every 15 seconds while the page is in view and
+// when the phone comes back to it; a card that did not change is kept as it
+// is, so its video and its format stay put.
+
+const list = document.getElementById("runs");
+const empty = document.getElementById("empty");
+const cards = new Map(); // key -> { json, el }
+
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "style") el.style.cssText = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v);
+  }
+  el.append(...kids.filter((k) => k != null && k !== false));
+  return el;
+}
+
+function ago(iso) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  if (m < 60 * 24) return `${Math.round(m / 60)}h ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+// Videos play only while at least a quarter of them is on screen.
+const seen = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      if (e.target.onView) e.target.onView(e.isIntersecting);
+      else if (e.isIntersecting) play(e.target);
+      else e.target.pause();
+    }
+  },
+  { threshold: 0.25 },
+);
+
+// When the phone refuses to autoplay (Low Power Mode), the native controls
+// show, so one tap plays it. A play cut short by a pause, as when the video
+// scrolls away while it starts, is not a refusal.
+function play(v) {
+  const p = v.play();
+  if (p) p.catch((e) => {
+    if (e && e.name === "NotAllowedError") v.controls = true;
+  });
+}
+
+// iOS plays inline only with muted set on the element and playsinline.
+// #t asks Safari for a frame at once, so a video not yet in view shows a
+// picture, not a black box.
+function video(src, label, at = 0.1, loops = true) {
+  const v = h("video", { "aria-label": label, muted: "", playsinline: "", preload: "auto", ...(loops ? { loop: "" } : {}) });
+  v.muted = true;
+  v.defaultMuted = true;
+  v.playsInline = true;
+  v.disablePictureInPicture = true;
+  source(v, src, at);
+  return v;
+}
+
+// A video that plays by itself while on screen.
+function loop(src, label) {
+  const v = video(src, label);
+  seen.observe(v);
+  return v;
+}
+
+function runCard(r) {
+  // Ours shows from ready on; before, the reference alone.
+  const late = r.stage === "ready" || r.stage === "approved";
+  const formats = (r.formats ?? [])
+    .map((f) => ({ ratio: f.ratio, reference: f.reference, ours: late ? f.ours : undefined }))
+    .filter((f) => f.reference || f.ours);
+  return h(
+    "article",
+    { class: "card" },
+    h("header", { class: "head" }, h("h2", { class: "name" }, r.title)),
+    h("p", { class: "branch" }, h("code", {}, r.branch), h("time", { datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated))),
+    r.stage === "auditioning" && r.sheet ? sheet(r.sheet) : null,
+    formats.length ? player(formats, r.beats, late) : null,
+  );
+}
+
+function problemCard(p) {
+  return h(
+    "article",
+    { class: "card" },
+    h("header", { class: "head" }, h("h2", { class: "name" }, p.where), h("span", { class: "chip", "data-tier": "done" }, "invalid")),
+    h("p", { class: "problem" }, p.message),
+  );
+}
+
+// The contact sheet, each cell numbered large; a tap opens the cell.
+function sheet(s) {
+  const rows = Math.ceil(s.count / s.columns);
+  const img = h("img", { src: s.src, alt: `Contact sheet of ${s.count} candidates` });
+  // The sheet is never taller than the screen: its width follows its shape.
+  const shape = () => img.naturalWidth && box.style.setProperty("--sar", String(img.naturalWidth / img.naturalHeight));
+  img.addEventListener("load", shape);
+  const cells = h("ol", { class: "cells" });
+  for (let i = 0; i < s.count; i++) {
+    cells.append(
+      h(
+        "li",
+        {},
+        h("button", { type: "button", class: "cell", "aria-label": `Candidate ${i + 1}, full screen`, onclick: () => zoom.open(s, img, i) }, h("span", { class: "n" }, String(i + 1))),
+      ),
+    );
+  }
+  const box = h("div", { class: "sheet", style: `--cols:${s.columns};--rows:${rows};--sar:${(s.columns * 0.5625) / rows}` }, img, cells);
+  shape();
+  return box;
+}
+
+const RATIO = { "9:16": 9 / 16, "1:1": 1, "16:9": 16 / 9 };
+const ICON = {
+  play: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2.2v9.6L11.5 7z" fill="currentColor"/></svg>',
+  pause: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="2.5" width="2.6" height="9" rx="0.6" fill="currentColor"/><rect x="8.4" y="2.5" width="2.6" height="9" rx="0.6" fill="currentColor"/></svg>',
+};
+
+// The reference and ours in step, one format at a time, as on the site: a
+// format switch, the videos as big as the screen allows, then one row of
+// play, the beats to scale by frames (the scrubber, each filling as it plays)
+// and All. A tapped beat loops in both videos; tapped again, or All, plays
+// the whole ad. Ours is the clock and the reference follows.
+function player(formats, beats, late) {
+  const fps = beats?.fps ?? 30;
+  const items = beats?.items ?? [];
+  let total = items.length ? items[items.length - 1].to : 0;
+  let fmt = formats[0];
+  let beat = null; // index of the looped beat
+  let playing = true;
+  let visible = false;
+  let raf = 0;
+  let vids = []; // every video on the stage, the clock first
+  let clock = null; // ours, else the reference
+  let follow = null; // the reference, kept on the clock
+  let side = null; // a vignette chosen into the stage, beside the reference
+  let sideV = null; // its video, started again with each loop of the beat
+  let entries = []; // the vignettes on show
+  let cells = [];
+
+  const box = h("section", { class: "player" });
+  const stage = h("div", { class: "stage" });
+  stage.onView = (on) => {
+    visible = on;
+    if (on) {
+      if (playing) start();
+      if (!raf) raf = requestAnimationFrame(tick);
+    } else {
+      for (const v of vids) v.pause();
+    }
+  };
+
+  function start() {
+    Promise.all(vids.map((v) => v.play())).catch((e) => {
+      // Low Power Mode: the play button starts it, a tap is allowed to.
+      if (e && e.name === "NotAllowedError") setPlaying(false);
+    });
+  }
+  function setPlaying(on) {
+    playing = on;
+    playBtn.innerHTML = on ? ICON.pause : ICON.play;
+    playBtn.setAttribute("aria-label", on ? "Pause" : "Play");
+    if (!visible) return;
+    if (on) start();
+    else for (const v of vids) v.pause();
+  }
+
+  // Labels only when two videos share the stage. A chosen vignette takes
+  // the place of ours beside the reference; the reference is then the clock.
+  function build(at = 0) {
+    for (const v of vids) v.pause();
+    const pane = (src, label, loops = true, from = at || 0.1) => {
+      const v = video(src, `${label}, ${fmt.ratio}`, from, loops);
+      return { v, label, el: null };
+    };
+    // A vignette starts at 0.1 for its first frame, so the reference does too.
+    const ref = fmt.reference ? pane(fmt.reference, "Reference", true, side ? at + 0.1 : at || 0.1) : null;
+    const vig = side ? pane(side.src, `${side.mark} ${side.name}`, !ref, 0.1) : null;
+    const ours = !vig && fmt.ours ? pane(fmt.ours, "Ours") : null;
+    const right = vig ?? ours;
+    const two = !!(ref && right);
+    for (const p of [ref, right]) if (p) p.el = h("figure", { class: "pane" }, two ? h("figcaption", { class: "label" }, p.label) : null, p.v);
+    clock = ours?.v ?? ref?.v ?? vig.v;
+    follow = ours && ref ? ref.v : null;
+    sideV = vig && ref ? vig.v : null;
+    vids = [clock, follow, sideV].filter(Boolean);
+    clock.addEventListener("loadedmetadata", () => {
+      if (!total) total = Math.round(clock.duration * fps);
+      paint(at);
+    });
+    stage.style.cssText = `--n:${two ? 2 : 1};--a:${RATIO[fmt.ratio]}`;
+    stage.replaceChildren(...[ref, right].filter(Boolean).map((p) => p.el));
+    if (visible && playing) start();
+  }
+
+  // Keeps the follower on the clock and the looped beat in its frames; a
+  // chosen vignette starts again with the beat.
+  function tick() {
+    raf = 0;
+    if (!visible || !box.isConnected) return;
+    if (clock.readyState >= 1 && !clock.seeking) {
+      let t = clock.currentTime;
+      if (beat !== null) {
+        const b = items[beat];
+        if (t >= (b.to - 0.5) / fps || t < b.from / fps - 0.1) t = seek(b.from / fps);
+      }
+      if (follow && !follow.seeking && follow.readyState >= 1 && Math.abs(follow.currentTime - t) > 0.12) follow.currentTime = t;
+      paint(t);
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function seek(t) {
+    for (const v of [clock, follow]) if (v) v.currentTime = t;
+    if (sideV) {
+      sideV.currentTime = 0;
+      if (playing && visible) sideV.play().catch(() => {});
+    }
+    return t;
+  }
+  const beatStart = () => (beat === null ? 0 : items[beat].from / fps);
+
+  // A new format keeps a chosen vignette only when it was made in it.
+  const fmtButtons = formats.map((f) =>
+    h("button", { type: "button", "aria-pressed": String(f === fmt), onclick: () => f !== fmt && setFormat(f, clock?.currentTime ?? 0) }, f.ratio),
+  );
+  function setFormat(f, at) {
+    fmt = f;
+    for (const b of fmtButtons) b.setAttribute("aria-pressed", String(b.textContent === f.ratio));
+    shown();
+    if (side) {
+      const e = entries.find((x) => x.key === side.key);
+      side = e && e.ratio === fmt.ratio ? e : null;
+    }
+    build(at);
+    marks();
+  }
+  if (formats.length > 1) box.append(h("div", { class: "seg", role: "group", "aria-label": "Format" }, ...fmtButtons));
+
+  const playBtn = h("button", { type: "button", class: "strip-play", onclick: () => setPlaying(!playing) });
+  playBtn.innerHTML = ICON.pause;
+  playBtn.setAttribute("aria-label", "Pause");
+  const fills = [];
+  const segs = items.map((b, i) => {
+    const fill = h("span", { class: "strip-fill" });
+    fills.push(fill);
+    return h(
+      "button",
+      {
+        type: "button",
+        class: "strip-beat",
+        style: `flex-grow:${b.to - b.from}`,
+        "aria-pressed": "false",
+        "aria-label": `Beat ${i + 1}, ${b.id}`,
+        title: `${b.id}: frames ${b.from} to ${b.to}`,
+        onclick: () => pick(beat === i ? null : i),
+      },
+      h("span", { class: "strip-bar" }, fill),
+      h("span", { class: "strip-label" }, h("span", { class: "bi" }, String(i + 1)), h("span", { class: "bn" }, b.id)),
+    );
+  });
+  // With no beats, one bar for the whole ad.
+  const whole = items.length ? null : h("span", { class: "strip-beat strip-whole" }, h("span", { class: "strip-bar" }, h("span", { class: "strip-fill" })));
+  if (whole) fills.push(whole.querySelector(".strip-fill"));
+  const all = items.length ? h("button", { type: "button", class: "strip-all", "aria-pressed": "true", onclick: () => pick(null) }, "All") : null;
+  box.append(stage, h("div", { class: "strip" }, playBtn, h("div", { class: "strip-beats", role: "group", "aria-label": "Beats" }, ...segs, whole), all));
+
+  // The looped beat's vignettes, below the row.
+  const vigs = h("ol", { class: "vignettes", hidden: "" });
+  box.append(vigs);
+
+  function paint(t) {
+    const f = t * fps;
+    if (items.length) items.forEach((b, i) => (fills[i].style.transform = `scaleX(${Math.min(1, Math.max(0, (f - b.from) / (b.to - b.from)))})`));
+    else if (total) fills[0].style.transform = `scaleX(${Math.min(1, f / total)})`;
+  }
+
+  function pick(i) {
+    beat = i;
+    if (side) {
+      side = null;
+      build(beatStart());
+    }
+    segs.forEach((s, j) => {
+      s.setAttribute("aria-pressed", String(j === i));
+      if (i !== null && j !== i) s.setAttribute("data-dim", "");
+      else s.removeAttribute("data-dim");
+    });
+    all?.setAttribute("aria-pressed", String(i === null));
+    if (i !== null) {
+      seek(items[i].from / fps);
+      if (!playing) setPlaying(true);
+    }
+    shown();
+  }
+
+  // The current version first: ours cut to the beat in the format on screen
+  // (before ours, the candidates picked), marked current. Then the
+  // candidates, numbered from 1, each in the format on screen when it was
+  // made in it, else in the first it was made in. A tap puts one on the
+  // stage beside the reference; tapped again, or current, brings ours back.
+  function shown() {
+    for (const v of vigs.querySelectorAll("video")) seen.unobserve(v);
+    vigs.replaceChildren();
+    entries = [];
+    cells = [];
+    const b = beat === null ? null : items[beat];
+    const list = b?.vignettes ?? [];
+    vigs.hidden = !list.length;
+    if (vigs.hidden) return;
+    const clip = (v) => {
+      const ratio = v.clips[fmt.ratio] ? fmt.ratio : Object.keys(v.clips)[0];
+      return { ratio, src: v.clips[ratio] };
+    };
+    const ours = late && b.ours?.[fmt.ratio] ? { name: b.component ?? "ours", ratio: fmt.ratio, src: b.ours[fmt.ratio], ours: true } : null;
+    const current = ours ? [ours] : list.filter((v) => v.verdict === "pick").map((v) => ({ ...v, ...clip(v) }));
+    const rest = (ours ? list : list.filter((v) => v.verdict !== "pick")).map((v) => ({ ...v, ...clip(v) }));
+    entries = [...current.map((c) => ({ ...c, mark: "current" })), ...rest.map((c, j) => ({ ...c, mark: String(j + 1) }))];
+    entries.forEach((e, k) => (e.key = k));
+    const wide = rest.some((c) => c.ratio === "16:9");
+    vigs.dataset.wide = String(wide);
+    for (const e of entries) {
+      const current = e.mark === "current";
+      const button = h(
+        "button",
+        { type: "button", class: "vig-clip", style: `--a:${RATIO[e.ratio]}`, "aria-pressed": "false", onclick: () => choose(e) },
+        loop(e.src, `${b.id}, ${current ? "current" : `vignette ${e.mark}`}, ${e.name}`),
+        h("span", { class: "n" }, e.mark),
       );
-      const near = new IntersectionObserver(
-        (entries) => {
-          for (const e of entries) {
-            if (!e.isIntersecting) continue;
-            near.unobserve(e.target);
-            e.target.load?.();
-          }
-        },
-        { rootMargin: "800px 0px" },
+      const el = h(
+        "li",
+        { class: `vig${current ? " current" : ""}${current && !wide && e.ratio === "16:9" ? " span" : ""}`, title: e.note ?? "" },
+        button,
+        e.docs ? h("a", { class: "vig-name", href: e.docs, target: "_blank", rel: "noopener" }, e.name) : h("span", { class: "vig-name" }, e.name),
       );
+      cells.push({ e, el, button });
+    }
+    vigs.append(...cells.map((c) => c.el));
+    marks();
+  }
 
-      function play(v) {
-        if (!v.src) return;
-        const p = v.play();
-        if (p)
-          p.catch((e) => {
-            // Low Power Mode refuses autoplay: give the video its controls.
-            if (e && e.name === "NotAllowedError") v.controls = true;
-          });
-      }
+  // The vignette on the stage sits on the picked grey: ours (current) until
+  // another is chosen.
+  function marks() {
+    for (const { e, el, button } of cells) {
+      const on = side ? e.key === side.key : !!e.ours;
+      el.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", String(on));
+    }
+  }
 
-      function video(file) {
-        const v = h("video", { muted: true, playsinline: true, loop: true, preload: "auto" });
-        v.muted = true;
-        v.defaultMuted = true;
-        v.playsInline = true;
-        blobUrl(file)
-          .then((url) => {
-            v.src = url;
-            if (visible.has(v)) play(v);
-          })
-          .catch((e) => v.replaceWith(h("p", { class: "problem" }, `${file.path}: ${e.message}`)));
-        seen.observe(v);
-        return v;
-      }
+  function choose(e) {
+    const next = e.ours || (side && side.key === e.key) ? null : e;
+    if (!next && !side) return;
+    // The vignettes are made in 9:16: one chosen on another format brings
+    // the stage to the format it was made in, if the card has it.
+    const f = next && next.ratio !== fmt.ratio ? formats.find((x) => x.ratio === next.ratio) : null;
+    if (next && next.ratio !== fmt.ratio && !f) return;
+    side = next;
+    if (f) setFormat(f, beatStart());
+    else {
+      build(beatStart());
+      marks();
+    }
+    if (!playing) setPlaying(true);
+    const r = stage.getBoundingClientRect();
+    if (r.top < 0 || r.bottom > innerHeight) stage.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
-      // The sheet: the image under a grid of numbered cells.
-      function sheet(run, sh) {
-        const file = run.file(sh.image);
-        const cols = sh.columns;
-        const rows = Math.ceil(sh.count / cols);
-        const img = h("img", { alt: "", decoding: "async" });
-        const box = h(
-          "div",
-          { class: "sheet", style: { "--cols": cols, "--rows": rows, "--sar": cols / rows / (16 / 9) } },
-          img,
-          h("ol", { class: "cells" }, ...Array.from({ length: sh.count }, (_, i) => h("li", {}, h("span", { class: "n" }, String(i + 1))))),
-        );
-        img.addEventListener("load", () => box.style.setProperty("--sar", img.naturalWidth / img.naturalHeight));
-        if (!file) return h("p", { class: "problem" }, `${sh.image} is missing`);
-        box.load = () =>
-          blobUrl(file)
-            .then((url) => (img.src = url))
-            .catch((e) => box.replaceWith(h("p", { class: "problem" }, `${sh.image}: ${e.message}`)));
-        near.observe(box);
-        return box;
-      }
+  build();
+  seen.observe(stage);
+  return box;
+}
 
-      // The player: a switch when there is more than one format, then the
-      // reference beside ours in that format. Ours is the clock.
-      function player(run, formats) {
-        let fmt = formats[0];
-        let raf = 0;
-        const stage = h("div", { class: "stage" });
-        const seg =
-          formats.length > 1
-            ? h(
-                "div",
-                { class: "seg", role: "group", "aria-label": "Format" },
-                ...formats.map((f) =>
-                  h("button", { type: "button", "aria-pressed": String(f === fmt), onclick: () => set(f) }, f.ratio),
-                ),
-              )
-            : null;
-        const box = h("div", { class: "player" }, seg, stage);
+// One candidate full screen, cut from the sheet: the sheet is a grid of
+// equal cells, so the cut is a background size and position.
+const zoom = (() => {
+  const el = document.getElementById("zoom");
+  const frame = el.querySelector(".zoom-frame");
+  const num = el.querySelector(".n");
+  let cur = null;
+  let startX = 0;
+  let swiped = false;
+  const show = (i) => {
+    const { s, img } = cur;
+    cur.i = (i + s.count) % s.count;
+    const rows = Math.ceil(s.count / s.columns);
+    const col = cur.i % s.columns;
+    const row = Math.floor(cur.i / s.columns);
+    frame.style.setProperty("--ar", String(img.naturalWidth / s.columns / (img.naturalHeight / rows)));
+    frame.style.backgroundImage = `url("${s.src}")`;
+    frame.style.backgroundSize = `${s.columns * 100}% ${rows * 100}%`;
+    frame.style.backgroundPosition = `${s.columns > 1 ? (col / (s.columns - 1)) * 100 : 0}% ${rows > 1 ? (row / (rows - 1)) * 100 : 0}%`;
+    num.textContent = String(cur.i + 1);
+  };
+  const close = () => {
+    el.hidden = true;
+    document.documentElement.style.overflow = "";
+    cur = null;
+  };
+  // A tap closes; a swipe steps and must not close, even where the browser
+  // still sends the click after it.
+  el.addEventListener("click", () => {
+    if (swiped) swiped = false;
+    else close();
+  });
+  el.addEventListener("touchstart", (e) => {
+    startX = e.touches[0].clientX;
+    swiped = false;
+  }, { passive: true });
+  el.addEventListener("touchend", (e) => {
+    const dx = e.changedTouches[0].clientX - startX;
+    if (cur && Math.abs(dx) > 40) {
+      swiped = true;
+      if (e.cancelable) e.preventDefault();
+      show(cur.i + (dx < 0 ? 1 : -1));
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!cur) return;
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowRight") show(cur.i + 1);
+    else if (e.key === "ArrowLeft") show(cur.i - 1);
+  });
+  return {
+    open(s, img, i) {
+      if (!img.naturalWidth) return;
+      cur = { s, img, i };
+      show(i);
+      el.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+    },
+  };
+})();
 
-        function set(f) {
-          if (f === fmt) return;
-          fmt = f;
-          seg?.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(formats[i] === fmt)));
-          build();
-        }
-        function build() {
-          cancelAnimationFrame(raf);
-          stage.querySelectorAll("video").forEach((v) => {
-            seen.unobserve(v);
-            v.pause();
-          });
-          const [w, hh] = fmt.ratio.split(":").map(Number);
-          const two = fmt.ref && fmt.ours;
-          const pane = (file, label) => {
-            const v = video(file);
-            return { v, el: h("figure", { class: "pane" }, two ? h("span", { class: "label" }, label) : null, v) };
-          };
-          const ref = fmt.ref ? pane(fmt.ref, "Reference") : null;
-          const ours = fmt.ours ? pane(fmt.ours, "Ours") : null;
-          const shown = [ref, ours].filter(Boolean);
-          stage.style.setProperty("--n", shown.length);
-          stage.style.setProperty("--a", w / hh);
-          stage.replaceChildren(...shown.map((p) => p.el));
-          if (!two) return;
-          // Keep the reference in step with ours.
-          const sync = () => {
-            const a = ours.v;
-            const b = ref.v;
-            if (a.readyState > 1 && b.readyState > 1 && !a.paused && a.currentTime < b.duration) {
-              if (Math.abs(b.currentTime - a.currentTime) > 0.12) b.currentTime = a.currentTime;
-            }
-            raf = requestAnimationFrame(sync);
-          };
-          raf = requestAnimationFrame(sync);
-        }
-        build();
-        return box;
-      }
+// Draws the list. A card is made again only when its run changed.
+function render(data) {
+  const items = [
+    ...data.problems.map((p) => ({ key: `problem:${p.where}`, data: p, make: problemCard })),
+    ...data.runs.map((r) => ({ key: r.slug, data: r, make: runCard })),
+  ];
+  const keep = new Set();
+  let prev = null;
+  for (const it of items) {
+    keep.add(it.key);
+    const json = JSON.stringify(it.data);
+    let c = cards.get(it.key);
+    if (!c || c.json !== json) {
+      const el = it.make(it.data);
+      if (c) drop(c.el);
+      c = { json, el };
+      cards.set(it.key, c);
+    }
+    const want = prev ? prev.nextSibling : list.firstChild;
+    if (c.el !== want) list.insertBefore(c.el, want);
+    prev = c.el;
+  }
+  for (const [k, c] of cards) {
+    if (!keep.has(k)) {
+      drop(c.el);
+      cards.delete(k);
+    }
+  }
+  empty.hidden = items.length > 0;
+}
 
-      function card(run) {
-        const j = run.json;
-        const formats = FORMATS.map((ratio) => ({
-          ratio,
-          ref: j.assets?.reference?.[ratio] ? run.file(j.assets.reference[ratio]) : null,
-          ours: j.assets?.ours?.[ratio] ? run.file(j.assets.ours[ratio]) : null,
-        })).filter((f) => f.ref || f.ours);
-        const missing = [...Object.values(j.assets?.reference ?? {}), ...Object.values(j.assets?.ours ?? {})].filter(
-          (p) => !run.file(p),
-        );
-        const when = ago(j.updated);
-        return h(
-          "section",
-          { class: "card" },
-          h(
-            "header",
-            { class: "head" },
-            h("h2", { class: "name" }, String(j.template ?? run.name).replace(/-/g, " ")),
-            j.stage ? h("span", { class: "chip" }, String(j.stage)) : null,
-          ),
-          h("p", { class: "branch" }, j.branch ? h("code", {}, String(j.branch)) : null, when ? h("span", {}, when) : null),
-          missing.length ? h("p", { class: "problem" }, `missing: ${missing.join(", ")}`) : null,
-          j.assets?.sheet ? sheet(run, j.assets.sheet) : null,
-          formats.length ? player(run, formats) : null,
-        );
-      }
+function drop(el) {
+  for (const v of el.querySelectorAll("video, .stage")) seen.unobserve(v);
+  el.remove();
+}
 
-      function problemCard(name, message) {
-        return h(
-          "section",
-          { class: "card" },
-          h("header", { class: "head" }, h("h2", { class: "name" }, name), h("span", { class: "chip" }, "invalid")),
-          h("p", { class: "problem" }, message),
-        );
-      }
+async function load() {
+  return shellLoad();
+}
 
-      // All the runs: one tree listing, then each review.json.
-      let treeSha = "";
-      let loadedAt = 0;
-      let loading = false;
-      async function load() {
-        if (loading || !token.get()) return;
-        loading = true;
-        try {
-          const tree = await (await gh(`git/trees/${encodeURIComponent(BRANCH)}?recursive=1`)).json();
-          loadedAt = Date.now();
-          if (tree.sha === treeSha) return;
-          const files = new Map();
-          for (const t of tree.tree) if (t.type === "blob" && t.path.startsWith(`${DIR}/`)) files.set(t.path, t);
-          const names = [...files.keys()]
-            .map((p) => p.split("/"))
-            .filter((s) => s.length === 3 && s[2] === "review.json")
-            .map((s) => s[1]);
-          const found = await Promise.all(
-            names.map(async (name) => {
-              const base = `${DIR}/${name}/`;
-              const file = (rel) => {
-                const clean = String(rel).replace(/^\.\//, "");
-                return clean.split("/").includes("..") ? null : files.get(base + clean) ?? null;
-              };
-              try {
-                const r = await gh(`git/blobs/${files.get(base + "review.json").sha}`, "application/vnd.github.raw");
-                return { name, file, json: JSON.parse(await r.text()) };
-              } catch (e) {
-                if (e.status === 401) throw e;
-                return { name, file, error: e.message };
-              }
-            }),
-          );
-          found.sort((a, b) => (Date.parse(b.json?.updated) || 0) - (Date.parse(a.json?.updated) || 0));
-          treeSha = tree.sha;
-          runs.replaceChildren(...found.map((run) => (run.json ? card(run) : problemCard(run.name, run.error))));
-          say(found.length ? "" : "No runs yet.");
-        } catch (e) {
-          if (e.status === 401) {
-            token.clear();
-            ask(`${e.message}: the token was refused.`);
-          } else if (e.spent) {
-            say(`${e.message}: the rate limit is spent. Try again in an hour.`);
-          } else if (e.status === 404 || e.status === 403) {
-            // Keep the token, so a token fixed on GitHub works on reload,
-            // and show the field for a new one.
-            ask(await why(e));
-          } else {
-            say(e.message || "No network.");
-          }
-        } finally {
-          loading = false;
-        }
-      }
+// Keeps "18m ago" true without a reload.
+function tick() {
+  for (const t of list.querySelectorAll("time")) t.textContent = ago(t.getAttribute("datetime"));
+}
 
-      // A 404 or 403 on the files: can the token see the repo at all?
-      async function why(e) {
-        try {
-          await gh("");
-        } catch (r) {
-          if (r.status === 404 || r.status === 403) return `${r.message}: this token cannot see ${REPO}. Give it access to adscn.`;
-          return r.message;
-        }
-        return `${e.message}: this token sees adscn but not its files. Set Contents to Read-only.`;
-      }
+load();
+setInterval(() => {
+  if (document.visibilityState === "visible") load();
+}, 15000);
+setInterval(tick, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") load();
+});
 
-      function say(text) {
-        status.textContent = text;
-        status.hidden = !text;
-      }
-
-      function ask(why = "") {
-        runs.replaceChildren();
-        treeSha = "";
-        gate.hidden = false;
-        say(why);
-        field.value = "";
-      }
-
-      function accept(v) {
-        v = v.trim();
-        if (!v) return;
-        token.set(v);
-        gate.hidden = true;
-        field.blur();
-        say("");
-        load();
-      }
-      gate.addEventListener("submit", (e) => {
-        e.preventDefault();
-        accept(field.value);
-      });
-      // A pasted token is taken at once, no button.
-      field.addEventListener("input", () => {
-        if (/^(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}$/.test(field.value.trim())) accept(field.value);
-      });
-
-      // Back on the page after a while: look again.
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && Date.now() - loadedAt > 30000) load();
-      });
-
-      if (token.get()) load();
-      else ask();
     </script>
   </body>
 </html>
