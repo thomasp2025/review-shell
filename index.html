@@ -261,6 +261,7 @@ button {
 .stage {
   container-type: inline-size;
   display: flex;
+  align-items: flex-start;
   justify-content: center;
   gap: 8px;
   scroll-margin-top: 12px;
@@ -412,13 +413,10 @@ button {
   color: var(--taste-ink);
 }
 
-/* The audition, laid out as the player: the reference and the candidate on
-   show, each in its own shape, top aligned. A still or a cell of the sheet
-   takes the place of a clip. Under them play, back, the candidate on show
+/* A run with candidates but no beats, laid out as the player: the reference
+   and the candidate on show, each in its own shape. A still or a cell of the
+   sheet takes the place of a clip. Under them play, back, the number on show
    (filling as it plays) and on. */
-.stage.duo {
-  align-items: flex-start;
-}
 .pane img,
 .vig-clip img,
 .crop {
@@ -824,17 +822,17 @@ async function readBranch(name, sha) {
       };
     }
     if (missing.length) return { problem: { where: f.branch, message: `missing ${missing.join(", ")}` } };
-    // What the card shows first comes before it is drawn: candidate 1, or
-    // the sheet when the run has no candidates of its own, and the first
-    // format. Stills are images, so they come as URLs; clips come when they
-    // are asked for.
+    // What the card shows first comes before it is drawn: the first format
+    // and, for gate one without beats, candidate 1 or else the sheet. Stills
+    // are images, so they come as URLs; clips come when they are asked for.
     const late = run.stage === "ready" || run.stage === "approved";
     const audition = run.stage === "auditioning";
-    const cut = audition && !run.candidates && run.sheet?.src;
-    const first = [audition && run.candidates?.[0].src, cut, formats[0]?.reference, late && formats[0]?.ours].filter(Boolean);
+    const tried = run.beats?.items.some((b) => b.vignettes?.length);
+    const cut = audition && !tried && !run.candidates && run.sheet?.src;
+    const first = [audition && !tried && run.candidates?.[0].src, cut, formats[0]?.reference, late && formats[0]?.ours].filter(Boolean);
     await Promise.all(first.map(resolve));
     if (cut) run.sheet.src = await resolve(cut);
-    if (audition) await Promise.all((run.candidates ?? []).filter((c) => c.still).map(async (c) => (c.src = await resolve(c.src))));
+    if (audition && !tried) await Promise.all((run.candidates ?? []).filter((c) => c.still).map(async (c) => (c.src = await resolve(c.src))));
     return { run };
   } catch (e) {
     if (e.status === 401 || e.spent) throw e;
@@ -943,8 +941,9 @@ field.addEventListener("input", () => {
 // off screen. The player sets the reference beside ours in step, one format
 // at a time, with the beats under it as on the site: tap one to loop it and
 // see its vignettes, the Remocn candidates modeled from that beat, after the
-// current version. At the audition the candidates take the place of ours: one
-// on the stage beside the reference, every one looping below. The list reloads every 15 seconds while the page is in view and
+// current version. A tapped vignette goes beside the reference, each in its
+// own shape. At gate one there is no ours yet: the vignettes are the
+// candidates of each beat. The list reloads every 15 seconds while the page is in view and
 // when the phone comes back to it; a card that did not change is kept as it
 // is, so its video and its format stay put.
 
@@ -1024,7 +1023,7 @@ function runCard(r) {
     { class: "card" },
     h("header", { class: "head" }, h("h2", { class: "name" }, r.title)),
     h("p", { class: "branch" }, h("code", {}, r.branch), h("time", { datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated))),
-    r.stage === "auditioning" && (r.candidates?.length || r.sheet)
+    r.stage === "auditioning" && !r.beats?.items.some((b) => b.vignettes?.length) && (r.candidates?.length || r.sheet)
       ? audition(r, formats)
       : formats.length
         ? player(formats, r.beats, late)
@@ -1099,20 +1098,21 @@ function player(formats, beats, late) {
   }
 
   // Labels only when two videos share the stage. A chosen vignette takes
-  // the place of ours beside the reference; the reference is then the clock.
+  // the place of ours beside the reference, in its own shape; the reference
+  // is then the clock.
   function build(at = 0) {
     for (const v of vids) v.pause();
-    const pane = (src, label, loops = true, from = at || 0.1) => {
-      const v = video(src, `${label}, ${fmt.ratio}`, from, loops);
-      return { v, label, el: null };
+    const pane = (src, label, ratio, loops = true, from = at || 0.1) => {
+      const v = video(src, `${label}, ${ratio}`, from, loops);
+      return { v, label, ratio, el: null };
     };
     // A vignette starts at 0.1 for its first frame, so the reference does too.
-    const ref = fmt.reference ? pane(fmt.reference, "Reference", true, side ? at + 0.1 : at || 0.1) : null;
-    const vig = side ? pane(side.src, `${side.mark} ${side.name}`, !ref, 0.1) : null;
-    const ours = !vig && fmt.ours ? pane(fmt.ours, "Ours") : null;
+    const ref = fmt.reference ? pane(fmt.reference, "Reference", fmt.ratio, true, side ? at + 0.1 : at || 0.1) : null;
+    const vig = side ? pane(side.src, `${side.mark} ${side.name}`, side.ratio, !ref, 0.1) : null;
+    const ours = !vig && fmt.ours ? pane(fmt.ours, "Ours", fmt.ratio) : null;
     const right = vig ?? ours;
     const two = !!(ref && right);
-    for (const p of [ref, right]) if (p) p.el = h("figure", { class: "pane" }, two ? h("figcaption", { class: "label" }, p.label) : null, p.v);
+    for (const p of [ref, right]) if (p) p.el = h("figure", { class: "pane", style: `--a:${RATIO[p.ratio]}` }, two ? h("figcaption", { class: "label" }, p.label) : null, p.v);
     clock = ours?.v ?? ref?.v ?? vig.v;
     follow = ours && ref ? ref.v : null;
     sideV = vig && ref ? vig.v : null;
@@ -1152,7 +1152,7 @@ function player(formats, beats, late) {
   }
   const beatStart = () => (beat === null ? 0 : items[beat].from / fps);
 
-  // A new format keeps a chosen vignette only when it was made in it.
+  // A new format keeps a chosen vignette, in the shape it was made in there.
   const fmtButtons = formats.map((f) =>
     h("button", { type: "button", "aria-pressed": String(f === fmt), onclick: () => f !== fmt && setFormat(f, clock?.currentTime ?? 0) }, f.ratio),
   );
@@ -1160,10 +1160,7 @@ function player(formats, beats, late) {
     fmt = f;
     for (const b of fmtButtons) b.setAttribute("aria-pressed", String(b.textContent === f.ratio));
     shown();
-    if (side) {
-      const e = entries.find((x) => x.key === side.key);
-      side = e && e.ratio === fmt.ratio ? e : null;
-    }
+    if (side) side = entries.find((x) => x.id === side.id) ?? null;
     build(at);
     marks();
   }
@@ -1244,11 +1241,12 @@ function player(formats, beats, late) {
       const ratio = v.clips[fmt.ratio] ? fmt.ratio : Object.keys(v.clips)[0];
       return { ratio, src: v.clips[ratio] };
     };
-    const ours = late && b.ours?.[fmt.ratio] ? { name: b.component ?? "ours", ratio: fmt.ratio, src: b.ours[fmt.ratio], ours: true } : null;
-    const current = ours ? [ours] : list.filter((v) => v.verdict === "pick").map((v) => ({ ...v, ...clip(v) }));
-    const rest = (ours ? list : list.filter((v) => v.verdict !== "pick")).map((v) => ({ ...v, ...clip(v) }));
+    const ours = late && b.ours?.[fmt.ratio] ? { name: b.component ?? "ours", ratio: fmt.ratio, src: b.ours[fmt.ratio], ours: true, id: "ours" } : null;
+    // The same vignette keeps its id from one format to the next.
+    const all = list.map((v, i) => ({ ...v, ...clip(v), id: `v${i}` }));
+    const current = ours ? [ours] : all.filter((v) => v.verdict === "pick");
+    const rest = ours ? all : all.filter((v) => v.verdict !== "pick");
     entries = [...current.map((c) => ({ ...c, mark: "current" })), ...rest.map((c, j) => ({ ...c, mark: String(j + 1) }))];
-    entries.forEach((e, k) => (e.key = k));
     const wide = rest.some((c) => c.ratio === "16:9");
     vigs.dataset.wide = String(wide);
     for (const e of entries) {
@@ -1275,20 +1273,20 @@ function player(formats, beats, late) {
   // another is chosen.
   function marks() {
     for (const { e, el, button } of cells) {
-      const on = side ? e.key === side.key : !!e.ours;
+      const on = side ? e.id === side.id : !!e.ours;
       el.classList.toggle("on", on);
       button.setAttribute("aria-pressed", String(on));
     }
   }
 
   function choose(e) {
-    const next = e.ours || (side && side.key === e.key) ? null : e;
+    const next = e.ours || (side && side.id === e.id) ? null : e;
     if (!next && !side) return;
-    // The vignettes are made in 9:16: one chosen on another format brings
-    // the stage to the format it was made in, if the card has it.
-    const f = next && next.ratio !== fmt.ratio ? formats.find((x) => x.ratio === next.ratio) : null;
-    if (next && next.ratio !== fmt.ratio && !f) return;
     side = next;
+    // A vignette goes beside the reference, each in its own shape. On a
+    // format with no reference, the stage moves to one that has it: in the
+    // shape of the vignette, if the card has it.
+    const f = next && !fmt.reference ? (formats.find((x) => x.reference && x.ratio === next.ratio) ?? formats.find((x) => x.reference)) : null;
     if (f) setFormat(f, beatStart());
     else {
       build(beatStart());
@@ -1304,13 +1302,14 @@ function player(formats, beats, late) {
   return box;
 }
 
-// The audition, laid out as the player: the reference beside one candidate,
-// each in its own shape, as big as the screen allows. Under them one row: the
+// Candidates with no beats to put them under (posted with --candidates
+// alone), laid out as the player: the reference beside one candidate, each
+// in its own shape, as big as the screen allows. Under them one row: the
 // light play button, back, the number on show (filling as the candidate
-// plays) and on. Then every candidate, numbered large, looping, with its name; a tap or
-// a swipe on the stage puts one beside the reference, on the picked grey. A
-// run posted before the candidates came has the sheet alone: its cells stand
-// in, still, and the one on the stage opens full screen.
+// plays) and on. Then every candidate, numbered large, looping, with its
+// name; a tap or a swipe on the stage puts one beside the reference, on the
+// picked grey. A run with the sheet alone shows its cells, still, and the one
+// on the stage opens full screen.
 function audition(r, formats) {
   const s = r.sheet;
   const cut = !r.candidates?.length;
