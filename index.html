@@ -1,0 +1,691 @@
+<!doctype html>
+<!-- The review inbox as one file with nothing private in it. It keeps a
+     GitHub token in localStorage and reads the runs and their media from the
+     repo through the GitHub API, so it works opened as a local file. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0a0b" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>adscn review</title>
+    <style>
+      :root {
+        --taste-ground: #0a0a0b;
+        --taste-panel: #131315;
+        --taste-track: #1b1b1e;
+        --taste-selected: #26262a;
+        --taste-ink: #f4f3f0;
+        --taste-ink-body: #cfceca;
+        --taste-ink-soft: #8e8d94;
+        --taste-ink-faint: #5f5e65;
+        --taste-scrim: rgba(10, 10, 11, 0.82);
+        --taste-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+        --taste-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --taste-radius: 20px;
+        --taste-radius-inner: 12px;
+        --taste-radius-control: 8px;
+        --taste-ease: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html {
+        background: var(--taste-ground);
+        color: var(--taste-ink-body);
+        font-family: var(--taste-sans);
+        font-size: 15px;
+        line-height: 24px;
+        -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        max-width: 1232px;
+        margin: 0 auto;
+        padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+          calc(48px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 52px;
+        font-size: 16px;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+      }
+      .mark {
+        color: var(--taste-ink);
+      }
+      .mark-sub {
+        color: var(--taste-ink-faint);
+      }
+      .note {
+        margin: 8px 0 0;
+        max-width: 680px;
+        color: var(--taste-ink-soft);
+        overflow-wrap: anywhere;
+      }
+      .note.mono {
+        font-family: var(--taste-mono);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      /* The token gate: one line and one field. */
+      .gate {
+        display: grid;
+        gap: 12px;
+        max-width: 680px;
+        margin: 8px 0 0;
+      }
+      .gate p {
+        margin: 0;
+        color: var(--taste-ink-body);
+      }
+      .gate input {
+        width: 100%;
+        height: 48px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: var(--taste-radius-inner);
+        background: var(--taste-track);
+        color: var(--taste-ink);
+        font-family: var(--taste-mono);
+        font-size: 16px;
+        outline: none;
+      }
+      .gate input:focus {
+        background: var(--taste-selected);
+      }
+
+      .runs {
+        display: grid;
+        gap: 12px;
+      }
+      .card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding: 16px;
+        border-radius: var(--taste-radius);
+        background: var(--taste-panel);
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .name {
+        margin: 0;
+        min-width: 0;
+        font-size: 22px;
+        line-height: 28px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        color: var(--taste-ink);
+        overflow-wrap: anywhere;
+      }
+      .chip {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        height: 26px;
+        padding: 0 10px;
+        border-radius: var(--taste-radius-control);
+        background: var(--taste-track);
+        font-family: var(--taste-mono);
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--taste-ink-soft);
+      }
+      .branch {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 12px;
+        margin: -6px 0 0;
+        font-family: var(--taste-mono);
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--taste-ink-faint);
+      }
+      .branch code {
+        min-width: 0;
+        font: inherit;
+        color: var(--taste-ink-soft);
+        overflow-wrap: anywhere;
+        -webkit-user-select: all;
+        user-select: all;
+      }
+      .problem {
+        margin: 0;
+        font-family: var(--taste-mono);
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--taste-ink-soft);
+        overflow-wrap: anywhere;
+      }
+
+      /* The contact sheet, each cell numbered large in its corner. */
+      .sheet {
+        position: relative;
+        justify-self: center;
+        width: min(100%, calc((100vh - 96px) * var(--sar)));
+        width: min(100%, calc((100svh - 96px) * var(--sar)));
+        aspect-ratio: var(--sar);
+        container-type: inline-size;
+        border-radius: var(--taste-radius-inner);
+        overflow: hidden;
+        background: var(--taste-ground);
+      }
+      .sheet img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .cells {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+        grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .cells li {
+        position: relative;
+      }
+      .n {
+        position: absolute;
+        top: 6px;
+        left: 6px;
+        min-width: 1.3em;
+        padding: 0.12em 0.28em;
+        border-radius: var(--taste-radius-control);
+        background: var(--taste-scrim);
+        font-size: 26px;
+        font-size: max(24px, min(56px, calc(100cqw / var(--cols) * 0.26)));
+        line-height: 1;
+        font-weight: 500;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+        color: var(--taste-ink);
+      }
+
+      /* The player: the format switch, then the reference and ours side by side. */
+      .player {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+      }
+      .seg {
+        justify-self: start;
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        border-radius: var(--taste-radius-inner);
+        background: var(--taste-track);
+      }
+      .seg button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 38px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 9px;
+        background: transparent;
+        font-size: 13px;
+        line-height: 16px;
+        font-weight: 500;
+        color: var(--taste-ink-soft);
+        transition: color 150ms var(--taste-ease), background-color 150ms var(--taste-ease);
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--taste-selected);
+        color: var(--taste-ink);
+      }
+      .stage {
+        container-type: inline-size;
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+      }
+      .pane {
+        display: grid;
+        min-width: 0;
+        gap: 6px;
+        margin: 0;
+        width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100vh - 140px) * var(--a)));
+        width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100svh - 140px) * var(--a)));
+      }
+      .pane video {
+        display: block;
+        width: 100%;
+        aspect-ratio: var(--a);
+        object-fit: cover;
+        border-radius: var(--taste-radius-control);
+        background: var(--taste-ground);
+      }
+      .label {
+        font-family: var(--taste-mono);
+        font-size: 11px;
+        line-height: 16px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--taste-ink-faint);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-width: 599px) {
+        .stage {
+          margin: 0 -16px;
+        }
+        .pane:first-child .label {
+          padding-left: 4px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <span class="mark">adscn</span>
+      <span class="mark-sub">review</span>
+    </header>
+    <noscript><p class="note">This view does not run scripts. Open the file in a browser.</p></noscript>
+    <form id="gate" class="gate" hidden>
+      <p>Paste a GitHub token that can read thomasp2025/adscn.</p>
+      <input
+        id="token"
+        type="password"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        enterkeyhint="go"
+        aria-label="GitHub token"
+      />
+    </form>
+    <p id="status" class="note mono" hidden></p>
+    <main id="runs" class="runs"></main>
+    <script>
+      "use strict";
+      // Where the runs live: each review/<run>/review.json with its media
+      // beside it, on a branch of the private repo.
+      const REPO = "thomasp2025/adscn";
+      const BRANCH = "review-data";
+      const DIR = "review";
+      const KEY = "adscn-review-token";
+      const API = `https://api.github.com/repos/${REPO}/`;
+      const FORMATS = ["9:16", "1:1", "16:9"];
+      const TYPES = { mp4: "video/mp4", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+
+      const $ = (id) => document.getElementById(id);
+      const gate = $("gate");
+      const field = $("token");
+      const status = $("status");
+      const runs = $("runs");
+
+      // The token. If storage is refused it lasts until the page closes.
+      let memory = "";
+      const token = {
+        get() {
+          try {
+            return localStorage.getItem(KEY) || memory;
+          } catch {
+            return memory;
+          }
+        },
+        set(v) {
+          memory = v;
+          try {
+            localStorage.setItem(KEY, v);
+          } catch {}
+        },
+        clear() {
+          memory = "";
+          try {
+            localStorage.removeItem(KEY);
+          } catch {}
+        },
+      };
+      if (location.hash === "#forget") {
+        token.clear();
+        try {
+          history.replaceState(null, "", location.pathname);
+        } catch {}
+      }
+
+      function h(tag, attrs = {}, ...kids) {
+        const el = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === undefined || v === null || v === false) continue;
+          if (k === "style") for (const [p, x] of Object.entries(v)) el.style.setProperty(p, x);
+          else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+          else el.setAttribute(k, v === true ? "" : v);
+        }
+        el.append(...kids.filter((k) => k !== null && k !== undefined));
+        return el;
+      }
+
+      function ago(iso) {
+        const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+        if (!(m >= 0)) return "";
+        if (m < 1) return "just now";
+        if (m < 60) return `${m}m ago`;
+        if (m < 60 * 24) return `${Math.round(m / 60)}h ago`;
+        return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      }
+
+      // One GitHub API call with the token. Media come raw.
+      async function gh(path, accept = "application/vnd.github+json") {
+        const r = await fetch(API + path, {
+          headers: { Authorization: `Bearer ${token.get()}`, Accept: accept },
+        });
+        if (!r.ok) {
+          const e = new Error(`GitHub said ${r.status}`);
+          e.status = r.status;
+          throw e;
+        }
+        return r;
+      }
+
+      // Each blob once: a file that did not change keeps its object URL.
+      const blobs = new Map();
+      function blobUrl(file) {
+        if (!blobs.has(file.sha)) {
+          const ext = file.path.split(".").pop().toLowerCase();
+          const p = gh(`git/blobs/${file.sha}`, "application/vnd.github.raw")
+            .then((r) => r.arrayBuffer())
+            .then((b) => URL.createObjectURL(new Blob([b], { type: TYPES[ext] || "application/octet-stream" })));
+          p.catch(() => blobs.delete(file.sha));
+          blobs.set(file.sha, p);
+        }
+        return blobs.get(file.sha);
+      }
+
+      // Videos play only while on screen; a sheet loads as its card comes near.
+      const visible = new WeakSet();
+      const seen = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            const v = e.target;
+            if (e.isIntersecting) {
+              visible.add(v);
+              play(v);
+            } else {
+              visible.delete(v);
+              v.pause();
+            }
+          }
+        },
+        { threshold: 0.25 },
+      );
+      const near = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            near.unobserve(e.target);
+            e.target.load?.();
+          }
+        },
+        { rootMargin: "800px 0px" },
+      );
+
+      function play(v) {
+        if (!v.src) return;
+        const p = v.play();
+        if (p)
+          p.catch((e) => {
+            // Low Power Mode refuses autoplay: give the video its controls.
+            if (e && e.name === "NotAllowedError") v.controls = true;
+          });
+      }
+
+      function video(file) {
+        const v = h("video", { muted: true, playsinline: true, loop: true, preload: "auto" });
+        v.muted = true;
+        v.defaultMuted = true;
+        v.playsInline = true;
+        blobUrl(file)
+          .then((url) => {
+            v.src = url;
+            if (visible.has(v)) play(v);
+          })
+          .catch((e) => v.replaceWith(h("p", { class: "problem" }, `${file.path}: ${e.message}`)));
+        seen.observe(v);
+        return v;
+      }
+
+      // The sheet: the image under a grid of numbered cells.
+      function sheet(run, sh) {
+        const file = run.file(sh.image);
+        const cols = sh.columns;
+        const rows = Math.ceil(sh.count / cols);
+        const img = h("img", { alt: "", decoding: "async" });
+        const box = h(
+          "div",
+          { class: "sheet", style: { "--cols": cols, "--rows": rows, "--sar": cols / rows / (16 / 9) } },
+          img,
+          h("ol", { class: "cells" }, ...Array.from({ length: sh.count }, (_, i) => h("li", {}, h("span", { class: "n" }, String(i + 1))))),
+        );
+        img.addEventListener("load", () => box.style.setProperty("--sar", img.naturalWidth / img.naturalHeight));
+        if (!file) return h("p", { class: "problem" }, `${sh.image} is missing`);
+        box.load = () =>
+          blobUrl(file)
+            .then((url) => (img.src = url))
+            .catch((e) => box.replaceWith(h("p", { class: "problem" }, `${sh.image}: ${e.message}`)));
+        near.observe(box);
+        return box;
+      }
+
+      // The player: a switch when there is more than one format, then the
+      // reference beside ours in that format. Ours is the clock.
+      function player(run, formats) {
+        let fmt = formats[0];
+        let raf = 0;
+        const stage = h("div", { class: "stage" });
+        const seg =
+          formats.length > 1
+            ? h(
+                "div",
+                { class: "seg", role: "group", "aria-label": "Format" },
+                ...formats.map((f) =>
+                  h("button", { type: "button", "aria-pressed": String(f === fmt), onclick: () => set(f) }, f.ratio),
+                ),
+              )
+            : null;
+        const box = h("div", { class: "player" }, seg, stage);
+
+        function set(f) {
+          if (f === fmt) return;
+          fmt = f;
+          seg?.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(formats[i] === fmt)));
+          build();
+        }
+        function build() {
+          cancelAnimationFrame(raf);
+          stage.querySelectorAll("video").forEach((v) => {
+            seen.unobserve(v);
+            v.pause();
+          });
+          const [w, hh] = fmt.ratio.split(":").map(Number);
+          const two = fmt.ref && fmt.ours;
+          const pane = (file, label) => {
+            const v = video(file);
+            return { v, el: h("figure", { class: "pane" }, two ? h("span", { class: "label" }, label) : null, v) };
+          };
+          const ref = fmt.ref ? pane(fmt.ref, "Reference") : null;
+          const ours = fmt.ours ? pane(fmt.ours, "Ours") : null;
+          const shown = [ref, ours].filter(Boolean);
+          stage.style.setProperty("--n", shown.length);
+          stage.style.setProperty("--a", w / hh);
+          stage.replaceChildren(...shown.map((p) => p.el));
+          if (!two) return;
+          // Keep the reference in step with ours.
+          const sync = () => {
+            const a = ours.v;
+            const b = ref.v;
+            if (a.readyState > 1 && b.readyState > 1 && !a.paused && a.currentTime < b.duration) {
+              if (Math.abs(b.currentTime - a.currentTime) > 0.12) b.currentTime = a.currentTime;
+            }
+            raf = requestAnimationFrame(sync);
+          };
+          raf = requestAnimationFrame(sync);
+        }
+        build();
+        return box;
+      }
+
+      function card(run) {
+        const j = run.json;
+        const formats = FORMATS.map((ratio) => ({
+          ratio,
+          ref: j.assets?.reference?.[ratio] ? run.file(j.assets.reference[ratio]) : null,
+          ours: j.assets?.ours?.[ratio] ? run.file(j.assets.ours[ratio]) : null,
+        })).filter((f) => f.ref || f.ours);
+        const missing = [...Object.values(j.assets?.reference ?? {}), ...Object.values(j.assets?.ours ?? {})].filter(
+          (p) => !run.file(p),
+        );
+        const when = ago(j.updated);
+        return h(
+          "section",
+          { class: "card" },
+          h(
+            "header",
+            { class: "head" },
+            h("h2", { class: "name" }, String(j.template ?? run.name).replace(/-/g, " ")),
+            j.stage ? h("span", { class: "chip" }, String(j.stage)) : null,
+          ),
+          h("p", { class: "branch" }, j.branch ? h("code", {}, String(j.branch)) : null, when ? h("span", {}, when) : null),
+          missing.length ? h("p", { class: "problem" }, `missing: ${missing.join(", ")}`) : null,
+          j.assets?.sheet ? sheet(run, j.assets.sheet) : null,
+          formats.length ? player(run, formats) : null,
+        );
+      }
+
+      function problemCard(name, message) {
+        return h(
+          "section",
+          { class: "card" },
+          h("header", { class: "head" }, h("h2", { class: "name" }, name), h("span", { class: "chip" }, "invalid")),
+          h("p", { class: "problem" }, message),
+        );
+      }
+
+      // All the runs: one tree listing, then each review.json.
+      let treeSha = "";
+      let loadedAt = 0;
+      let loading = false;
+      async function load() {
+        if (loading || !token.get()) return;
+        loading = true;
+        try {
+          const tree = await (await gh(`git/trees/${encodeURIComponent(BRANCH)}?recursive=1`)).json();
+          loadedAt = Date.now();
+          if (tree.sha === treeSha) return;
+          const files = new Map();
+          for (const t of tree.tree) if (t.type === "blob" && t.path.startsWith(`${DIR}/`)) files.set(t.path, t);
+          const names = [...files.keys()]
+            .map((p) => p.split("/"))
+            .filter((s) => s.length === 3 && s[2] === "review.json")
+            .map((s) => s[1]);
+          const found = await Promise.all(
+            names.map(async (name) => {
+              const base = `${DIR}/${name}/`;
+              const file = (rel) => {
+                const clean = String(rel).replace(/^\.\//, "");
+                return clean.split("/").includes("..") ? null : files.get(base + clean) ?? null;
+              };
+              try {
+                const r = await gh(`git/blobs/${files.get(base + "review.json").sha}`, "application/vnd.github.raw");
+                return { name, file, json: JSON.parse(await r.text()) };
+              } catch (e) {
+                if (e.status === 401) throw e;
+                return { name, file, error: e.message };
+              }
+            }),
+          );
+          found.sort((a, b) => (Date.parse(b.json?.updated) || 0) - (Date.parse(a.json?.updated) || 0));
+          treeSha = tree.sha;
+          runs.replaceChildren(...found.map((run) => (run.json ? card(run) : problemCard(run.name, run.error))));
+          say(found.length ? "" : "No runs yet.");
+        } catch (e) {
+          if (e.status === 401) {
+            token.clear();
+            ask(`${e.message}: the token was refused.`);
+          } else if (e.status === 404) {
+            say(`${e.message}: the token cannot see ${REPO}, or the ${BRANCH} branch is missing.`);
+          } else if (e.status === 403) {
+            say(`${e.message}: the token has no read access to Contents, or the rate limit is spent.`);
+          } else {
+            say(e.message || "No network.");
+          }
+        } finally {
+          loading = false;
+        }
+      }
+
+      function say(text) {
+        status.textContent = text;
+        status.hidden = !text;
+      }
+
+      function ask(why = "") {
+        runs.replaceChildren();
+        treeSha = "";
+        gate.hidden = false;
+        say(why);
+        field.value = "";
+      }
+
+      function accept(v) {
+        v = v.trim();
+        if (!v) return;
+        token.set(v);
+        gate.hidden = true;
+        field.blur();
+        say("");
+        load();
+      }
+      gate.addEventListener("submit", (e) => {
+        e.preventDefault();
+        accept(field.value);
+      });
+      // A pasted token is taken at once, no button.
+      field.addEventListener("input", () => {
+        if (/^(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}$/.test(field.value.trim())) accept(field.value);
+      });
+
+      // Back on the page after a while: look again.
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && Date.now() - loadedAt > 30000) load();
+      });
+
+      if (token.get()) load();
+      else ask();
+    </script>
+  </body>
+</html>
