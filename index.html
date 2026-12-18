@@ -338,7 +338,7 @@
       const BRANCH = "review-data";
       const DIR = "review";
       const KEY = "adscn-review-token";
-      const API = `https://api.github.com/repos/${REPO}/`;
+      const API = `https://api.github.com/repos/${REPO}`;
       const FORMATS = ["9:16", "1:1", "16:9"];
       const TYPES = { mp4: "video/mp4", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
 
@@ -401,12 +401,13 @@
 
       // One GitHub API call with the token. Media come raw.
       async function gh(path, accept = "application/vnd.github+json") {
-        const r = await fetch(API + path, {
+        const r = await fetch(path ? `${API}/${path}` : API, {
           headers: { Authorization: `Bearer ${token.get()}`, Accept: accept },
         });
         if (!r.ok) {
           const e = new Error(`GitHub said ${r.status}`);
           e.status = r.status;
+          e.spent = r.headers.get("x-ratelimit-remaining") === "0";
           throw e;
         }
         return r;
@@ -636,16 +637,29 @@
           if (e.status === 401) {
             token.clear();
             ask(`${e.message}: the token was refused.`);
-          } else if (e.status === 404) {
-            say(`${e.message}: the token cannot see ${REPO}, or the ${BRANCH} branch is missing.`);
-          } else if (e.status === 403) {
-            say(`${e.message}: the token has no read access to Contents, or the rate limit is spent.`);
+          } else if (e.spent) {
+            say(`${e.message}: the rate limit is spent. Try again in an hour.`);
+          } else if (e.status === 404 || e.status === 403) {
+            // Keep the token, so a token fixed on GitHub works on reload,
+            // and show the field for a new one.
+            ask(await why(e));
           } else {
             say(e.message || "No network.");
           }
         } finally {
           loading = false;
         }
+      }
+
+      // A 404 or 403 on the files: can the token see the repo at all?
+      async function why(e) {
+        try {
+          await gh("");
+        } catch (r) {
+          if (r.status === 404 || r.status === 403) return `${r.message}: this token cannot see ${REPO}. Give it access to adscn.`;
+          return r.message;
+        }
+        return `${e.message}: this token sees adscn but not its files. Set Contents to Read-only.`;
       }
 
       function say(text) {
