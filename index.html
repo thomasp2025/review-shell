@@ -413,6 +413,26 @@ button {
   color: var(--taste-ink);
 }
 
+/* Before ours, the current version over the whole ad: the pick of each
+   beat, one on show at a time. */
+.stack {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--a);
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-ground);
+  overflow: hidden;
+}
+.stack video {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  visibility: hidden;
+}
+.stack video.live {
+  visibility: visible;
+}
+
 /* A run with candidates but no beats, laid out as the player: the reference
    and the candidate on show, each in its own shape. A still or a cell of the
    sheet takes the place of a clip. Under them play, back, the number on show
@@ -525,11 +545,6 @@ button {
   line-height: 26px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-/* Before ours, the recommended candidate has its number lit. */
-.vig.rec .n {
-  background: var(--taste-ink);
-  color: var(--taste-ground);
 }
 .vig-name {
   min-width: 0;
@@ -1074,6 +1089,17 @@ function player(formats, beats, late) {
   let sideV = null; // its video, started again with each loop of the beat
   let entries = []; // the vignettes on show
   let cells = [];
+  let stack = null; // over the whole ad before ours: the pick of each beat
+  // Before ours (gate one, and until gate two), the current version is the
+  // pick of each beat: the candidate recommended, or picked.
+  const early = !formats.some((f) => f.ours);
+  const picks = items.map((b) => b.vignettes?.find((v) => v.verdict === "pick") ?? null);
+  // A vignette in the format on screen when it was made in it, else in the
+  // first it was made in.
+  const clipOf = (v) => {
+    const ratio = v.clips[fmt.ratio] ? fmt.ratio : Object.keys(v.clips)[0];
+    return { ratio, src: v.clips[ratio] };
+  };
 
   const box = h("section", { class: "player" });
   const stage = h("div", { class: "stage" });
@@ -1115,12 +1141,14 @@ function player(formats, beats, late) {
     const ref = fmt.reference ? pane(fmt.reference, "Reference", fmt.ratio, true, side ? at + 0.1 : at || 0.1) : null;
     const vig = side ? pane(side.src, `${side.mark} ${side.name}`, side.ratio, !ref, 0.1) : null;
     const ours = !vig && fmt.ours ? pane(fmt.ours, "Ours", fmt.ratio) : null;
-    const right = vig ?? ours;
+    stack = null;
+    const cur = !vig && !ours && early && ref ? current() : null;
+    const right = vig ?? ours ?? cur;
     const two = !!(ref && right);
-    for (const p of [ref, right]) if (p) p.el = h("figure", { class: "pane", style: `--a:${RATIO[p.ratio]}` }, two ? h("figcaption", { class: "label" }, p.label) : null, p.v);
+    for (const p of [ref, right]) if (p) p.el = h("figure", { class: "pane", style: `--a:${RATIO[p.ratio]}` }, two ? h("figcaption", { class: "label" }, p.label) : null, p.box ?? p.v);
     clock = ours?.v ?? ref?.v ?? vig.v;
     follow = ours && ref ? ref.v : null;
-    sideV = vig && ref ? vig.v : null;
+    sideV = (vig || cur?.v) && ref ? right.v : null;
     vids = [clock, follow, sideV].filter(Boolean);
     clock.addEventListener("loadedmetadata", () => {
       if (!total) total = Math.round(clock.duration * fps);
@@ -1129,6 +1157,43 @@ function player(formats, beats, late) {
     stage.style.cssText = `--n:${two ? 2 : 1};--a:${RATIO[fmt.ratio]}`;
     stage.replaceChildren(...[ref, right].filter(Boolean).map((p) => p.el));
     if (visible && playing) start();
+  }
+
+  // The current version before ours: on a looped beat its pick, which starts
+  // again with the beat; over the whole ad a stack of the picks, the one of
+  // the beat that plays on show.
+  function current() {
+    if (beat !== null) {
+      if (!picks[beat]) return null;
+      const c = clipOf(picks[beat]);
+      return { v: video(c.src, `Current, ${items[beat].id}, ${c.ratio}`, 0.1, false), label: "Current", ratio: c.ratio };
+    }
+    const list = items.map((b, k) => {
+      if (!picks[k]) return null;
+      const c = clipOf(picks[k]);
+      return { c, v: video(c.src, `Current, ${b.id}, ${c.ratio}`, 0.1, false) };
+    });
+    const first = list.find(Boolean);
+    if (!first) return null;
+    stack = { list, active: -1 };
+    return { v: null, box: h("div", { class: "stack" }, ...list.filter(Boolean).map((x) => x.v)), label: "Current", ratio: first.c.ratio };
+  }
+  // The pick of beat k comes on, at the point of the beat the reference is at.
+  function activate(k, t) {
+    const old = stack.list[stack.active];
+    if (old) {
+      old.v.pause();
+      old.v.classList.remove("live");
+    }
+    stack.active = k;
+    const now = stack.list[k] ?? null;
+    sideV = now?.v ?? null;
+    vids = [clock, follow, sideV].filter(Boolean);
+    if (!now) return;
+    now.v.classList.add("live");
+    const into = Math.max(0.1, t - items[k].from / fps);
+    if (now.v.readyState >= 1 && now.v.duration) now.v.currentTime = Math.min(into, now.v.duration - 0.05);
+    if (playing && visible) now.v.play().catch(() => {});
   }
 
   // Keeps the follower on the clock and the looped beat in its frames; a
@@ -1143,6 +1208,11 @@ function player(formats, beats, late) {
         if (t >= (b.to - 0.5) / fps || t < b.from / fps - 0.1) t = seek(b.from / fps);
       }
       if (follow && !follow.seeking && follow.readyState >= 1 && Math.abs(follow.currentTime - t) > 0.12) follow.currentTime = t;
+      if (stack && beat === null) {
+        const f = t * fps;
+        const k = items.findIndex((b) => f >= b.from && f < b.to);
+        if (k !== stack.active) activate(k, t);
+      }
       paint(t);
     }
     raf = requestAnimationFrame(tick);
@@ -1209,14 +1279,14 @@ function player(formats, beats, late) {
     else if (total) fills[0].style.transform = `scaleX(${Math.min(1, f / total)})`;
   }
 
-  // Before ours, the recommended candidate of a tapped beat (its pick) comes
-  // up beside the reference at once; a tap on another, or on it, works as
-  // ever.
+  // Before ours, the current version changes with the beat, so the stage is
+  // made again.
   function pick(i) {
     beat = i;
-    shown();
-    const rec = i === null || entries.some((e) => e.ours) ? null : (entries.find((e) => e.verdict === "pick") ?? null);
-    if (side || rec) put(rec);
+    if (side || early) {
+      side = null;
+      build(beatStart());
+    }
     segs.forEach((s, j) => {
       s.setAttribute("aria-pressed", String(j === i));
       if (i !== null && j !== i) s.setAttribute("data-dim", "");
@@ -1227,14 +1297,15 @@ function player(formats, beats, late) {
       seek(items[i].from / fps);
       if (!playing) setPlaying(true);
     }
+    shown();
   }
 
-  // The current version first, once there is one: ours cut to the beat in
-  // the format on screen, marked current. Then the candidates, numbered from
-  // 1, each in the format on screen when it was made in it, else in the
-  // first it was made in. Before ours, the pick (the one recommended) has its
-  // number lit. A tap puts one on the stage beside the reference; tapped
-  // again, or current, brings ours back.
+  // The current version first, marked current: ours cut to the beat in the
+  // format on screen, or before ours the pick of the beat. Then the
+  // candidates, numbered from 1, each in the format on screen when it was
+  // made in it, else in the first it was made in. A tap puts one on the
+  // stage beside the reference; tapped again, or current, brings the current
+  // version back.
   function shown() {
     for (const v of vigs.querySelectorAll("video")) seen.unobserve(v);
     vigs.replaceChildren();
@@ -1244,16 +1315,17 @@ function player(formats, beats, late) {
     const list = b?.vignettes ?? [];
     vigs.hidden = !list.length;
     if (vigs.hidden) return;
-    const clip = (v) => {
-      const ratio = v.clips[fmt.ratio] ? fmt.ratio : Object.keys(v.clips)[0];
-      return { ratio, src: v.clips[ratio] };
-    };
-    const ours = late && b.ours?.[fmt.ratio] ? { name: b.component ?? "ours", ratio: fmt.ratio, src: b.ours[fmt.ratio], ours: true, id: "ours" } : null;
     // The same vignette keeps its id from one format to the next.
-    const all = list.map((v, i) => ({ ...v, ...clip(v), id: `v${i}` }));
-    const current = ours ? [ours] : [];
-    const rest = all;
-    entries = [...current.map((c) => ({ ...c, mark: "current" })), ...rest.map((c, j) => ({ ...c, mark: String(j + 1) }))];
+    const all = list.map((v, i) => ({ ...v, ...clipOf(v), id: `v${i}` }));
+    let ours = late && b.ours?.[fmt.ratio] ? { name: b.component ?? "ours", ratio: fmt.ratio, src: b.ours[fmt.ratio], ours: true, id: "ours" } : null;
+    let rest = all;
+    // Before ours, the pick of the beat is the current version.
+    const k = early ? all.findIndex((v) => v.verdict === "pick") : -1;
+    if (k >= 0) {
+      ours = { ...all[k], ours: true, id: "current" };
+      rest = all.filter((_, j) => j !== k);
+    }
+    entries = [...(ours ? [{ ...ours, mark: "current" }] : []), ...rest.map((c, j) => ({ ...c, mark: String(j + 1) }))];
     const wide = rest.some((c) => c.ratio === "16:9");
     vigs.dataset.wide = String(wide);
     for (const e of entries) {
@@ -1266,7 +1338,7 @@ function player(formats, beats, late) {
       );
       const el = h(
         "li",
-        { class: `vig${current ? " current" : ""}${!ours && e.verdict === "pick" ? " rec" : ""}${current && !wide && e.ratio === "16:9" ? " span" : ""}`, title: e.note ?? "" },
+        { class: `vig${current ? " current" : ""}${current && !wide && e.ratio === "16:9" ? " span" : ""}`, title: e.note ?? "" },
         button,
         e.docs ? h("a", { class: "vig-name", href: e.docs, target: "_blank", rel: "noopener" }, e.name) : h("span", { class: "vig-name" }, e.name),
       );
