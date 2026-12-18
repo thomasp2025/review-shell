@@ -175,46 +175,7 @@ button {
   overflow-wrap: anywhere;
 }
 
-/* The contact sheet: a grid of buttons over the image, one per cell, each
-   numbered large in its corner. A tap opens the cell full screen. */
-.sheet {
-  position: relative;
-  justify-self: center;
-  width: min(100%, calc((100vh - 96px) * var(--sar)));
-  width: min(100%, calc((100svh - 96px) * var(--sar)));
-  container-type: inline-size;
-  border-radius: var(--taste-radius-inner);
-  overflow: hidden;
-  background: var(--taste-ground);
-}
-.sheet img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.cells {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cell {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  transition: background-color 150ms var(--taste-ease);
-}
-.cell:active {
-  background: rgba(244, 243, 240, 0.08);
-}
+/* A number, large, in the corner of a candidate. */
 .n {
   position: absolute;
   top: 6px;
@@ -224,7 +185,6 @@ button {
   border-radius: var(--taste-radius-control);
   background: var(--taste-scrim);
   font-size: 26px;
-  font-size: max(24px, min(56px, calc(100cqw / var(--cols) * 0.26)));
   line-height: 1;
   font-weight: 500;
   letter-spacing: -0.03em;
@@ -452,6 +412,62 @@ button {
   color: var(--taste-ink);
 }
 
+/* The audition, laid out as the player: the reference and the candidate on
+   show, each in its own shape, top aligned. A still or a cell of the sheet
+   takes the place of a clip. Under them play, back, the candidate on show
+   (filling as it plays) and on. */
+.stage.duo {
+  align-items: flex-start;
+}
+.pane img,
+.vig-clip img,
+.crop {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--a);
+  object-fit: cover;
+  border-radius: var(--taste-radius-control);
+  background-color: var(--taste-ground);
+}
+.crop {
+  background-repeat: no-repeat;
+}
+.zoomable {
+  cursor: zoom-in;
+}
+.strip-play[hidden] {
+  display: none;
+}
+.strip-step {
+  flex: none;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-track);
+  color: var(--taste-ink-soft);
+  transition: color 150ms var(--taste-ease), background-color 150ms var(--taste-ease);
+}
+.strip-now {
+  container-type: inline-size;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-track);
+  overflow: hidden;
+}
+.strip-now .strip-label {
+  justify-content: center;
+  padding: 0;
+}
+.strip-now .bi {
+  font-size: 12px;
+  color: var(--taste-ink-soft);
+}
+
 /* The looped beat's vignettes, as at the audition: the current version
    first, then each candidate looping, numbered large, with its name. */
 .vignettes[hidden] {
@@ -537,6 +553,10 @@ button {
   }
   .strip-play:hover {
     background: var(--taste-ink-body);
+  }
+  .strip-step:hover {
+    background: var(--taste-selected);
+    color: var(--taste-ink);
   }
   .vig-name:hover {
     color: var(--taste-ink);
@@ -780,6 +800,13 @@ async function readBranch(name, sha) {
       updated: f.updated,
     };
     if (a.sheet) run.sheet = { src: key(a.sheet.image), columns: a.sheet.columns, count: a.sheet.count };
+    if (Array.isArray(a.candidates) && a.candidates.length) {
+      run.candidates = a.candidates.map((c) => ({
+        src: key(c.clip),
+        ...(typeof c.name === "string" && c.name ? { name: c.name } : {}),
+        ...(/\.mp4$/i.test(String(c.clip)) ? {} : { still: true }),
+      }));
+    }
     const formats = SHELL_FORMATS.filter((r) => a.ours?.[r] || a.reference?.[r]).map((ratio) => ({
       ratio,
       ...(a.ours?.[ratio] ? { ours: key(a.ours[ratio]) } : {}),
@@ -797,12 +824,17 @@ async function readBranch(name, sha) {
       };
     }
     if (missing.length) return { problem: { where: f.branch, message: `missing ${missing.join(", ")}` } };
-    // What the card shows first comes before it is drawn: the sheet, and the
-    // first format. The rest comes when it is asked for.
+    // What the card shows first comes before it is drawn: candidate 1, or
+    // the sheet when the run has no candidates of its own, and the first
+    // format. Stills are images, so they come as URLs; clips come when they
+    // are asked for.
     const late = run.stage === "ready" || run.stage === "approved";
-    const first = [run.stage === "auditioning" && run.sheet?.src, formats[0]?.reference, late && formats[0]?.ours].filter(Boolean);
+    const audition = run.stage === "auditioning";
+    const cut = audition && !run.candidates && run.sheet?.src;
+    const first = [audition && run.candidates?.[0].src, cut, formats[0]?.reference, late && formats[0]?.ours].filter(Boolean);
     await Promise.all(first.map(resolve));
-    if (run.sheet) run.sheet.src = await resolve(run.sheet.src);
+    if (cut) run.sheet.src = await resolve(cut);
+    if (audition) await Promise.all((run.candidates ?? []).filter((c) => c.still).map(async (c) => (c.src = await resolve(c.src))));
     return { run };
   } catch (e) {
     if (e.status === 401 || e.spent) throw e;
@@ -911,7 +943,8 @@ field.addEventListener("input", () => {
 // off screen. The player sets the reference beside ours in step, one format
 // at a time, with the beats under it as on the site: tap one to loop it and
 // see its vignettes, the Remocn candidates modeled from that beat, after the
-// current version. The list reloads every 15 seconds while the page is in view and
+// current version. At the audition the candidates take the place of ours: one
+// on the stage beside the reference, every one looping below. The list reloads every 15 seconds while the page is in view and
 // when the phone comes back to it; a card that did not change is kept as it
 // is, so its video and its format stay put.
 
@@ -991,8 +1024,11 @@ function runCard(r) {
     { class: "card" },
     h("header", { class: "head" }, h("h2", { class: "name" }, r.title)),
     h("p", { class: "branch" }, h("code", {}, r.branch), h("time", { datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated))),
-    r.stage === "auditioning" && r.sheet ? sheet(r.sheet) : null,
-    formats.length ? player(formats, r.beats, late) : null,
+    r.stage === "auditioning" && (r.candidates?.length || r.sheet)
+      ? audition(r, formats)
+      : formats.length
+        ? player(formats, r.beats, late)
+        : null,
   );
 }
 
@@ -1005,31 +1041,11 @@ function problemCard(p) {
   );
 }
 
-// The contact sheet, each cell numbered large; a tap opens the cell.
-function sheet(s) {
-  const rows = Math.ceil(s.count / s.columns);
-  const img = h("img", { src: s.src, alt: `Contact sheet of ${s.count} candidates` });
-  // The sheet is never taller than the screen: its width follows its shape.
-  const shape = () => img.naturalWidth && box.style.setProperty("--sar", String(img.naturalWidth / img.naturalHeight));
-  img.addEventListener("load", shape);
-  const cells = h("ol", { class: "cells" });
-  for (let i = 0; i < s.count; i++) {
-    cells.append(
-      h(
-        "li",
-        {},
-        h("button", { type: "button", class: "cell", "aria-label": `Candidate ${i + 1}, full screen`, onclick: () => zoom.open(s, img, i) }, h("span", { class: "n" }, String(i + 1))),
-      ),
-    );
-  }
-  const box = h("div", { class: "sheet", style: `--cols:${s.columns};--rows:${rows};--sar:${(s.columns * 0.5625) / rows}` }, img, cells);
-  shape();
-  return box;
-}
-
 const RATIO = { "9:16": 9 / 16, "1:1": 1, "16:9": 16 / 9 };
 const ICON = {
   play: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 2.2v9.6L11.5 7z" fill="currentColor"/></svg>',
+  back: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M8.8 3 4.8 7l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  on: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5.2 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   pause: '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="2.5" width="2.6" height="9" rx="0.6" fill="currentColor"/><rect x="8.4" y="2.5" width="2.6" height="9" rx="0.6" fill="currentColor"/></svg>',
 };
 
@@ -1284,6 +1300,218 @@ function player(formats, beats, late) {
   }
 
   build();
+  seen.observe(stage);
+  return box;
+}
+
+// The audition, laid out as the player: the reference beside one candidate,
+// each in its own shape, as big as the screen allows. Under them one row: the
+// light play button, back, the number on show (filling as the candidate
+// plays) and on. Then every candidate, numbered large, looping, with its name; a tap or
+// a swipe on the stage puts one beside the reference, on the picked grey. A
+// run posted before the candidates came has the sheet alone: its cells stand
+// in, still, and the one on the stage opens full screen.
+function audition(r, formats) {
+  const s = r.sheet;
+  const cut = !r.candidates?.length;
+  const list = cut ? Array.from({ length: s.count }, (_, i) => ({ cell: i })) : r.candidates.map((c) => ({ ...c }));
+  list.forEach((c, i) => (c.n = i + 1));
+  const N = list.length;
+  let fmt = formats[0] ?? null;
+  let pick = 0;
+  let playing = true;
+  let visible = false;
+  let raf = 0;
+  let refV = null; // the reference, looping on its own
+  let candV = null; // the candidate on the stage, when it is a clip
+  let refPane = null;
+  let candPane = null;
+
+  // The sheet, read for its shape: the cells are cut from it by background
+  // size and position, as in the full screen view.
+  const rows = s ? Math.ceil(s.count / s.columns) : 1;
+  const img = cut ? new Image() : null;
+  if (img) {
+    img.addEventListener("load", () => {
+      box.style.setProperty("--ca", String(img.naturalWidth / s.columns / (img.naturalHeight / rows)));
+    });
+    img.src = s.src;
+  }
+  const crop = (i, label) => {
+    const col = i % s.columns;
+    const row = Math.floor(i / s.columns);
+    return h("div", {
+      class: "crop",
+      role: "img",
+      "aria-label": label,
+      style:
+        `background-image:url("${s.src}");background-size:${s.columns * 100}% ${rows * 100}%;` +
+        `background-position:${s.columns > 1 ? (col / (s.columns - 1)) * 100 : 0}% ${rows > 1 ? (row / (rows - 1)) * 100 : 0}%`,
+    });
+  };
+  const named = (c) => (c.name ? `${c.n} ${c.name}` : `Candidate ${c.n}`);
+  // A picture of the candidate; the shape it reports goes to `to`.
+  const picture = (c, label, tile) => {
+    if (c.cell !== undefined) return crop(c.cell, label);
+    const el = c.still ? h("img", { src: c.src, alt: label }) : tile ? loop(c.src, label) : video(c.src, label);
+    const shape = () => {
+      const a = c.still ? el.naturalWidth / el.naturalHeight : el.videoWidth / el.videoHeight;
+      if (!a) return;
+      el.closest(".pane, .vig-clip")?.style.setProperty("--a", String(a));
+      if (c.n === 1 && tile) grid.dataset.wide = String(a > 1.1);
+    };
+    el.addEventListener(c.still ? "load" : "loadedmetadata", shape);
+    return el;
+  };
+
+  // --ca: the shape of every candidate until its own picture says.
+  const box = h("section", { class: "player audition", style: `--ca:${9 / 16}` });
+  const stage = h("div", { class: "stage duo" });
+  stage.onView = (on) => {
+    visible = on;
+    if (on) {
+      if (playing) start();
+      if (!raf) raf = requestAnimationFrame(tick);
+    } else {
+      for (const v of vids()) v.pause();
+    }
+  };
+  const vids = () => [refV, candV].filter(Boolean);
+  function start() {
+    Promise.all(vids().map((v) => v.play())).catch((e) => {
+      if (e && e.name === "NotAllowedError") setPlaying(false);
+    });
+  }
+  function setPlaying(on) {
+    playing = on;
+    playBtn.innerHTML = on ? ICON.pause : ICON.play;
+    playBtn.setAttribute("aria-label", on ? "Pause" : "Play");
+    if (!visible) return;
+    if (on) start();
+    else for (const v of vids()) v.pause();
+  }
+
+  // The reference stays as it plays when the candidate changes.
+  function setReference() {
+    refV?.pause();
+    refV = fmt?.reference ? video(fmt.reference, `Reference, ${fmt.ratio}`) : null;
+    refPane = refV ? h("figure", { class: "pane", style: `--a:${RATIO[fmt.ratio]}` }, h("figcaption", { class: "label" }, "Reference"), refV) : null;
+  }
+  function setCandidate() {
+    candV?.pause();
+    const c = list[pick];
+    const label = named(c);
+    const m = picture(c, label, false);
+    candV = m.tagName === "VIDEO" ? m : null;
+    candPane = h("figure", { class: `pane${c.cell !== undefined ? " zoomable" : ""}`, style: "--a:var(--ca)" }, h("figcaption", { class: "label" }, label), m);
+    if (c.cell !== undefined) candPane.addEventListener("click", () => zoom.open(s, img, c.cell));
+    swipe(candPane);
+  }
+  // Labels as in the player, over both; one alone has none.
+  function place() {
+    const panes = [refPane, candPane].filter(Boolean);
+    for (const p of panes) p.querySelector(".label").hidden = panes.length < 2;
+    stage.style.setProperty("--n", String(panes.length));
+    if (panes.some((p, i) => stage.children[i] !== p) || stage.children.length !== panes.length) stage.replaceChildren(...panes);
+    if (visible && playing) start();
+  }
+
+  // A swipe across the stage steps, as in the full screen view.
+  function swipe(el) {
+    let x = 0;
+    let y = 0;
+    el.addEventListener("touchstart", (e) => {
+      x = e.touches[0].clientX;
+      y = e.touches[0].clientY;
+    }, { passive: true });
+    el.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - x;
+      const dy = e.changedTouches[0].clientY - y;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        if (e.cancelable) e.preventDefault();
+        choose(pick + (dx < 0 ? 1 : -1));
+      }
+    });
+  }
+
+  if (formats.length > 1) {
+    const fmtButtons = formats.map((f) =>
+      h("button", {
+        type: "button",
+        "aria-pressed": String(f === fmt),
+        onclick: () => {
+          if (f === fmt) return;
+          fmt = f;
+          for (const b of fmtButtons) b.setAttribute("aria-pressed", String(b.textContent === f.ratio));
+          setReference();
+          place();
+        },
+      }, f.ratio),
+    );
+    box.append(h("div", { class: "seg", role: "group", "aria-label": "Format of the reference" }, ...fmtButtons));
+  }
+
+  const playBtn = h("button", { type: "button", class: "strip-play", onclick: () => setPlaying(!playing) });
+  playBtn.innerHTML = ICON.pause;
+  playBtn.setAttribute("aria-label", "Pause");
+  if (!fmt?.reference && list.every((c) => c.still || c.cell !== undefined)) playBtn.hidden = true;
+  const step = (d, label) => {
+    const b = h("button", { type: "button", class: "strip-step", "aria-label": label, onclick: () => choose(pick + d) });
+    b.innerHTML = d < 0 ? ICON.back : ICON.on;
+    return b;
+  };
+  const fill = h("span", { class: "strip-fill" });
+  const count = h("span", { class: "bi" });
+  const now = h("span", { class: "strip-now", "aria-live": "polite" }, h("span", { class: "strip-bar" }, fill), h("span", { class: "strip-label" }, count));
+  box.append(stage, h("div", { class: "strip" }, playBtn, N > 1 ? step(-1, "Candidate before") : null, now, N > 1 ? step(1, "Candidate after") : null));
+
+  const grid = h("ol", { class: "vignettes candidates", "data-wide": "false" });
+  const tiles = list.map((c, i) => {
+    const button = h(
+      "button",
+      { type: "button", class: "vig-clip", style: "--a:var(--ca)", "aria-pressed": "false", "aria-label": `${named(c)}, on the stage`, onclick: () => choose(i, true) },
+      picture(c, named(c), true),
+      h("span", { class: "n" }, String(c.n)),
+    );
+    const el = h("li", { class: "vig" }, button, c.name ? h("span", { class: "vig-name", title: c.name }, c.name) : null);
+    return { el, button };
+  });
+  grid.append(...tiles.map((t) => t.el));
+  if (N > 1) box.append(grid);
+
+  function marks() {
+    tiles.forEach(({ el, button }, i) => {
+      el.classList.toggle("on", i === pick);
+      button.setAttribute("aria-pressed", String(i === pick));
+    });
+    const c = list[pick];
+    count.textContent = `${c.n} / ${N}`;
+    fill.style.transform = "scaleX(0)";
+  }
+  function choose(i, fromGrid = false) {
+    pick = (i + N) % N;
+    setCandidate();
+    place();
+    marks();
+    if (!playing && candV) setPlaying(true);
+    if (fromGrid) {
+      const b = stage.getBoundingClientRect();
+      if (b.top < 0 || b.bottom > innerHeight) stage.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  // The candidate on show fills its part of the row as it plays.
+  function tick() {
+    raf = 0;
+    if (!visible || !box.isConnected) return;
+    if (candV && candV.duration) fill.style.transform = `scaleX(${Math.min(1, candV.currentTime / candV.duration)})`;
+    raf = requestAnimationFrame(tick);
+  }
+
+  setReference();
+  setCandidate();
+  place();
+  marks();
   seen.observe(stage);
   return box;
 }
