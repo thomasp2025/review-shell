@@ -295,6 +295,15 @@ button {
   left: 10px;
   font-size: 40px;
 }
+/* A full page of a capture review: across the screen, scrolled. */
+.zoom.tall {
+  place-items: start center;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+.zoom.tall .zoom-frame {
+  width: 100%;
+}
 
 /* The player: the format switch, the reference and ours as big as the
    screen allows, then the beat strip. */
@@ -634,6 +643,150 @@ button {
   color: var(--taste-ink);
 }
 
+/* A capture review: what capture made for one brand, by kind. Each asset
+   numbered large, at its own shape. The picks sit on the picked grey, the
+   alternatives follow, and an out is dimmed. A logo shows on a dark half and
+   a light half, so a mark of either ink reads. */
+.cap-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.cap-kind {
+  margin: 8px 0 0;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+}
+.cap-gap {
+  margin: 0;
+  max-width: 680px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+}
+.cap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, calc(50% - 6px)), 1fr));
+  gap: 16px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cap-grid.logo,
+.cap-grid.photo,
+.cap-grid.product {
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, calc(50% - 6px)), 1fr));
+}
+.cap-item {
+  display: grid;
+  align-self: start;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  border-radius: calc(var(--taste-radius-control) + 6px);
+}
+.cap-item.pick {
+  background: var(--taste-selected);
+}
+.cap-item.out {
+  opacity: 0.4;
+}
+.cap-media {
+  position: relative;
+}
+.cap-media img,
+.cap-media video {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--a, 1.6);
+  object-fit: cover;
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-ground);
+}
+.cap-media .n {
+  font-size: 22px;
+}
+.cap-media.page img {
+  object-position: top;
+}
+.cap-logo {
+  position: relative;
+  display: block;
+  aspect-ratio: 1.6;
+  border-radius: var(--taste-radius-control);
+  background: linear-gradient(90deg, var(--taste-ground) 50%, var(--taste-ink) 50%);
+}
+.cap-media .cap-logo img {
+  position: absolute;
+  inset: 16% 12%;
+  width: 76%;
+  height: 68%;
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: none;
+  border-radius: 0;
+}
+.cap-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+}
+.cap-id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cap-word {
+  flex: none;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--taste-ink);
+}
+.cap-score {
+  flex: none;
+  margin-left: auto;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--taste-ink-faint);
+}
+.cap-look {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 8px;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+}
+.cap-tone .tr-swatch {
+  box-shadow: inset 0 0 0 1px rgba(244, 243, 240, 0.25);
+}
+.cap-font {
+  color: var(--taste-ink);
+}
+.cap-plan {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+}
+
 @media (hover: hover) {
   .seg button:hover,
   .strip-all:hover,
@@ -745,8 +898,9 @@ button {
 // it one file and publishes it at thomasp2025.github.io/review-shell. Nothing
 // private is in it: it keeps a GitHub token on the device and reads every
 // branch review/<template> of the repo through the API, each one a run that
-// npm run review -- <stage> ... --push put there, and every fill review,
-// review/fill/<brand>/<template>. Media come as blobs, by hash.
+// npm run review -- <stage> ... --push put there, every fill review,
+// review/fill/<brand>/<template>, and every capture review, review/<brand>.
+// Media come as blobs, by hash.
 
 const REPO = "thomasp2025/adscn";
 const PREFIX = "review/";
@@ -837,6 +991,29 @@ function source(v, src, at) {
   else resolve(src).then(set, () => v.setAttribute("data-failed", ""));
 }
 
+// What still() in inbox.js calls for its src: a picture is fetched as it
+// comes near the screen, so a capture card of fifty stills costs only what is
+// seen.
+const near = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      near.unobserve(e.target);
+      const img = e.target;
+      resolve(img.dataset.key).then((url) => (img.src = url), () => img.setAttribute("data-failed", ""));
+    }
+  },
+  { rootMargin: "800px 0px" },
+);
+function picture(img, src) {
+  if (!src.startsWith("gh:")) img.src = src;
+  else if (ready.has(src)) img.src = ready.get(src);
+  else {
+    img.dataset.key = src;
+    near.observe(img);
+  }
+}
+
 // Titles as the site shows them, from the registry on main.
 let titles = null;
 async function loadTitles() {
@@ -864,8 +1041,10 @@ async function readBranch(name, sha) {
       if (e.status) throw e;
       return { problem: { where: name, message: `review.json does not parse: ${e.message}` } };
     }
+    const capture = f.capture !== undefined;
     const bad = [
-      typeof f.template !== "string" && "template",
+      !capture && typeof f.template !== "string" && "template",
+      capture && (typeof f.capture?.brand !== "string" || typeof f.capture?.name !== "string" || !Array.isArray(f.capture?.groups)) && "capture",
       typeof f.branch !== "string" && "branch",
       !SHELL_STAGES.includes(f.stage) && "stage",
       !Date.parse(f.updated) && "updated",
@@ -887,8 +1066,8 @@ async function readBranch(name, sha) {
     const a = f.assets;
     const run = {
       slug: name.slice(PREFIX.length),
-      template: f.template,
-      title: (await loadTitles())[f.template] ?? f.template.replace(/-/g, " "),
+      template: capture ? f.capture.brand : f.template,
+      title: capture ? f.capture.name : (await loadTitles())[f.template] ?? f.template.replace(/-/g, " "),
       branch: f.branch,
       stage: f.stage,
       updated: f.updated,
@@ -919,6 +1098,14 @@ async function readBranch(name, sha) {
     }
     // A fill review: the trace rows are in review.json; its file is checked, not fetched.
     if (f.fill) run.fill = { ...f.fill, trace: key(f.fill.trace) };
+    // A capture review: every asset is a file of the branch; stills come as
+    // they near the screen.
+    if (capture) {
+      run.capture = {
+        ...f.capture,
+        groups: f.capture.groups.map((g) => ({ ...g, items: (g.items ?? []).map((i) => ({ ...i, file: key(i.file) })) })),
+      };
+    }
     if (missing.length) return { problem: { where: f.branch, message: `missing ${missing.join(", ")}` } };
     // What the card shows first comes before it is drawn: the first format
     // and, for gate one without beats, candidate 1 or else the sheet. Stills
@@ -1111,7 +1298,15 @@ function loop(src, label) {
   return v;
 }
 
+// A still that loads as it comes near the screen.
+function still(src, label) {
+  const img = h("img", { alt: label, loading: "lazy", decoding: "async" });
+  picture(img, src);
+  return img;
+}
+
 function runCard(r) {
+  if (r.capture) return captureCard(r);
   if (r.fill) return fillCard(r);
   // Ours shows from ready on; before, the reference alone.
   const late = r.stage === "ready" || r.stage === "approved";
@@ -1170,6 +1365,93 @@ function trace(f) {
     cuts.length ? h("h3", { class: "tr-head" }, "Cut to fit") : null,
     cuts.length ? h("ol", { class: "tr-list" }, ...cuts) : null,
   );
+}
+
+// A capture review: what capture made for one brand, by kind, each asset
+// numbered as the local review page of adcapture numbers it. The picks sit on
+// the picked grey, best first; the alternatives follow. A tapped still opens
+// full screen and a swipe steps through the stills of the card. Under them the
+// look read from the site, and the key copy, folded. Thomas answers in the
+// session: pick, alternative or out by number, then approve or hold.
+const KIND = { screen: "Screens", product: "Product", recording: "Recordings", photo: "Photos", framed: "Framed", logo: "Logo" };
+function captureCard(r) {
+  const c = r.capture;
+  const stills = [];
+  const tile = (it, kind) => {
+    const label = `${it.n} ${it.id}`;
+    const clip = /\.mp4(\?|$)/i.test(it.file);
+    let media;
+    if (clip) media = loop(it.file, label);
+    // A logo stays on its two halves: the zoom ground would hide a dark mark.
+    else if (kind === "logo") media = h("span", { class: "cap-logo" }, still(it.file, label));
+    else {
+      media = still(it.file, label);
+      stills.push(media);
+    }
+    if (!clip) media.dataset.n = String(it.n);
+    const zooms = !clip && kind !== "logo";
+    // A full page shows its top at 1:2; the zoom shows all of it.
+    const page = zooms && it.w && it.h && it.h > 2 * it.w;
+    const shape = it.w && it.h ? `--a:${page ? 0.5 : it.w / it.h}` : "";
+    const word = it.by ? "your pick" : it.verdict === "pick" ? "pick" : it.verdict === "out" ? "out" : "";
+    return h(
+      "li",
+      { class: `cap-item ${it.verdict}`, ...(it.note ? { title: it.note } : {}) },
+      h("div", { class: `cap-media${zooms ? " zoomable" : ""}${page ? " page" : ""}`, style: kind === "logo" ? "" : shape }, media, h("span", { class: "n" }, String(it.n))),
+      h(
+        "p",
+        { class: "cap-meta" },
+        h("span", { class: "cap-id" }, it.id),
+        word ? h("span", { class: "cap-word" }, word) : null,
+        typeof it.score === "number" ? h("span", { class: "cap-score" }, it.score.toFixed(2)) : null,
+      ),
+    );
+  };
+  const groups = c.groups.map((g) =>
+    h(
+      "section",
+      { class: "cap-group" },
+      h("h3", { class: "cap-kind" }, KIND[g.kind] ?? g.kind),
+      g.gap ? h("p", { class: "cap-gap" }, g.gap) : null,
+      g.items.length ? h("ol", { class: `cap-grid ${g.kind}` }, ...g.items.map((it) => tile(it, g.kind))) : null,
+    ),
+  );
+  const v = c.visual;
+  const tone = (k) => (v?.[k] ? h("span", { class: "cap-tone" }, h("span", { class: "tr-swatch", style: `background:${v[k]}` }), `${k} ${v[k]}`) : null);
+  const look = v
+    ? h(
+        "div",
+        { class: "cap-look" },
+        tone("accent"),
+        tone("ground"),
+        tone("ink"),
+        ...(v.fonts ?? []).map((f) => h("span", { class: "cap-font" }, f.site === f.ad ? f.site : `${f.site} → ${f.ad}`)),
+      )
+    : null;
+  const plan = c.plan ? h("p", { class: "cap-plan" }, `Footage plan: ${c.plan.shots} shots, ${c.plan.stills} stills, ${c.plan.approved ? "approved" : "not approved yet"}.`) : null;
+  const copy = c.copy?.length
+    ? h(
+        "details",
+        { class: "trace" },
+        h("summary", {}, "Copy"),
+        h("ol", { class: "tr-list" }, ...c.copy.map((l) => h("li", { class: "tr" }, h("span", { class: "tr-slot" }, l.field), h("span", { class: "tr-value" }, l.text)))),
+      )
+    : null;
+  const card = h(
+    "article",
+    { class: "card capture" },
+    h("header", { class: "head" }, h("h2", { class: "name" }, `${c.name} capture`)),
+    h("p", { class: "branch" }, h("code", {}, `${c.brand} v${c.version}`), h("time", { datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated))),
+    ...groups,
+    look,
+    plan,
+    copy,
+  );
+  card.addEventListener("click", (e) => {
+    const img = e.target.closest(".cap-media.zoomable")?.querySelector("img");
+    if (img) zoom.stills(stills, stills.indexOf(img));
+  });
+  return card;
 }
 
 function problemCard(p) {
@@ -1729,6 +2011,21 @@ const zoom = (() => {
   let startX = 0;
   let swiped = false;
   const show = (i) => {
+    if (cur.list) {
+      const n = cur.list.length;
+      cur.i = (i + n) % n;
+      const img = cur.list[cur.i];
+      // A full page runs across the screen and scrolls.
+      el.classList.toggle("tall", img.naturalHeight > 2 * img.naturalWidth);
+      el.scrollTop = 0;
+      frame.style.setProperty("--ar", String(img.naturalWidth / img.naturalHeight || 1.6));
+      frame.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
+      frame.style.backgroundSize = "100% 100%";
+      frame.style.backgroundPosition = "0 0";
+      num.textContent = img.dataset.n ?? String(cur.i + 1);
+      return;
+    }
+    el.classList.remove("tall");
     const { s, img } = cur;
     cur.i = (i + s.count) % s.count;
     const rows = Math.ceil(s.count / s.columns);
@@ -1774,6 +2071,16 @@ const zoom = (() => {
       if (!img.naturalWidth) return;
       cur = { s, img, i };
       show(i);
+      el.hidden = false;
+      document.documentElement.style.overflow = "hidden";
+    },
+    // The stills of one card, each its own picture, with its own number.
+    stills(list, i) {
+      const loaded = list.filter((img) => img.naturalWidth);
+      const at = loaded.indexOf(list[i]);
+      if (at < 0) return;
+      cur = { list: loaded, i: at };
+      show(at);
       el.hidden = false;
       document.documentElement.style.overflow = "hidden";
     },
