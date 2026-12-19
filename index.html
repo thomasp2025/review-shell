@@ -175,6 +175,80 @@ button {
   overflow-wrap: anywhere;
 }
 
+/* The trace of a fill review, folded under its renders: slot, the value in
+   the ad, and where it came from. One column on a phone, three on a wider screen. */
+.trace summary {
+  width: max-content;
+  padding: 4px 0;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+  cursor: pointer;
+}
+.tr-list {
+  display: grid;
+  gap: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid var(--taste-track);
+}
+.tr-slot,
+.tr-from {
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--taste-ink-faint);
+  overflow-wrap: anywhere;
+}
+.tr-from a {
+  color: var(--taste-ink-soft);
+  text-decoration: none;
+}
+.tr-value {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--taste-ink);
+  overflow-wrap: anywhere;
+}
+.tr-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.tr-words {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--taste-sans);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+}
+.tr-head {
+  margin: 16px 0 0;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--taste-ink-soft);
+}
+@media (min-width: 561px) {
+  .tr {
+    grid-template-columns: minmax(0, 180px) minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: 16px;
+  }
+}
+
 /* A number, large, in the corner of a candidate. */
 .n {
   position: absolute;
@@ -671,7 +745,8 @@ button {
 // it one file and publishes it at thomasp2025.github.io/review-shell. Nothing
 // private is in it: it keeps a GitHub token on the device and reads every
 // branch review/<template> of the repo through the API, each one a run that
-// npm run review -- <stage> ... --push put there. Media come as blobs, by hash.
+// npm run review -- <stage> ... --push put there, and every fill review,
+// review/fill/<brand>/<template>. Media come as blobs, by hash.
 
 const REPO = "thomasp2025/adscn";
 const PREFIX = "review/";
@@ -796,6 +871,7 @@ async function readBranch(name, sha) {
       !Date.parse(f.updated) && "updated",
       (typeof f.assets !== "object" || !f.assets) && "assets",
     ].filter(Boolean);
+    if (f.fill !== undefined && (typeof f.fill?.name !== "string" || !Array.isArray(f.fill?.rows) || typeof f.fill?.trace !== "string")) bad.push("fill");
     if (bad.length) return { problem: { where: f.branch ?? name, message: `review.json has no good ${bad.join(", ")}.` } };
     const missing = [];
     const key = (rel) => {
@@ -841,6 +917,8 @@ async function readBranch(name, sha) {
         })),
       };
     }
+    // A fill review: the trace rows are in review.json; its file is checked, not fetched.
+    if (f.fill) run.fill = { ...f.fill, trace: key(f.fill.trace) };
     if (missing.length) return { problem: { where: f.branch, message: `missing ${missing.join(", ")}` } };
     // What the card shows first comes before it is drawn: the first format
     // and, for gate one without beats, candidate 1 or else the sheet. Stills
@@ -963,7 +1041,8 @@ field.addEventListener("input", () => {
 // see its vignettes, the Remocn candidates modeled from that beat, after the
 // current version. A tapped vignette goes beside the reference, each in its
 // own shape. At gate one there is no ours yet: the vignettes are the
-// candidates of each beat. The list reloads every 15 seconds while the page is in view and
+// candidates of each beat. A fill review shows a real brand in a built
+// template: its renders alone, then the trace. The list reloads every 15 seconds while the page is in view and
 // when the phone comes back to it; a card that did not change is kept as it
 // is, so its video and its format stay put.
 
@@ -1033,6 +1112,7 @@ function loop(src, label) {
 }
 
 function runCard(r) {
+  if (r.fill) return fillCard(r);
   // Ours shows from ready on; before, the reference alone.
   const late = r.stage === "ready" || r.stage === "approved";
   const formats = (r.formats ?? [])
@@ -1048,6 +1128,47 @@ function runCard(r) {
       : formats.length
         ? player(formats, r.beats, late)
         : null,
+  );
+}
+
+// A fill review: a real brand in a built template. Its renders play alone,
+// one format at a time, with the beats under them, as ours at gate two.
+// Under them the trace, folded. Thomas answers ship or hold in the session.
+function fillCard(r) {
+  const formats = (r.formats ?? []).filter((f) => f.ours).map((f) => ({ ratio: f.ratio, ours: f.ours }));
+  return h(
+    "article",
+    { class: "card" },
+    h("header", { class: "head" }, h("h2", { class: "name" }, `${r.fill.name} in ${r.title}`)),
+    h("p", { class: "branch" }, h("code", {}, r.branch), h("time", { datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated))),
+    formats.length ? player(formats, r.beats, true) : null,
+    trace(r.fill),
+  );
+}
+
+// The trace of a fill: each slot, the value in the ad, and where it came
+// from, the fact and its words or the asset. A cut shows the fact as written
+// under the line the ad uses. A note shows on hover.
+function trace(f) {
+  const from = (text, url) => (/^https?:\/\//.test(url ?? "") ? h("a", { href: url, target: "_blank", rel: "noopener" }, text) : text);
+  const swatch = (v) => (/^#[0-9a-f]{6}$/i.test(v) ? h("span", { class: "tr-swatch", style: `background:${v}` }) : null);
+  const row = (slot, value, src, words, note) =>
+    h(
+      "li",
+      { class: "tr", ...(note ? { title: note } : {}) },
+      h("span", { class: "tr-slot" }, slot),
+      h("span", { class: "tr-value" }, swatch(value), value),
+      h("span", { class: "tr-from" }, src, words ? h("span", { class: "tr-words" }, words) : null),
+    );
+  const rows = (f.rows ?? []).map((t) => row(t.slot, t.value, from(t.from, t.url), t.evidence, t.note));
+  const cuts = (f.cuts ?? []).map((c) => row(c.slot, c.used, c.how, c.fact, c.why));
+  return h(
+    "details",
+    { class: "trace" },
+    h("summary", {}, "Trace"),
+    h("ol", { class: "tr-list" }, ...rows),
+    cuts.length ? h("h3", { class: "tr-head" }, "Cut to fit") : null,
+    cuts.length ? h("ol", { class: "tr-list" }, ...cuts) : null,
   );
 }
 
