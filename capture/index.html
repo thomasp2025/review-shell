@@ -321,20 +321,43 @@ ol {
   display: none;
 }
 .done-mark {
+  display: block;
+  width: 100%;
+  height: 52px;
+  border-radius: var(--taste-radius-inner);
+  background: transparent;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--taste-ink);
+}
+.done-mark > span {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 52px;
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--taste-ink);
 }
 .done-mark .icon {
   flex: none;
   width: 18px;
   height: 18px;
+}
+/* Unapprove shows on hover, on the keyboard focus, or after a first tap. */
+.done-mark .done-undo,
+.done-mark.armed .done-rest {
+  display: none;
+}
+.done-mark.armed .done-undo {
+  display: flex;
+}
+.done-mark.armed,
+.done-mark:focus-visible {
+  background: var(--taste-track);
+}
+.done-mark:focus-visible .done-rest {
+  display: none;
+}
+.done-mark:focus-visible .done-undo {
+  display: flex;
 }
 .board.is-locked .status-line {
   text-align: center;
@@ -878,22 +901,6 @@ ol {
   content: attr(data-ph);
   color: var(--b-soft);
   opacity: 0.6;
-}
-
-/* The end: what changed, approve or hold, the answer as it is copied. */
-.answer-text {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: var(--taste-radius-inner);
-  background: var(--taste-ground);
-  font-family: var(--taste-mono);
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--taste-ink-soft);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  -webkit-user-select: text;
-  user-select: text;
 }
 
 /* One picture full screen, its number in the corner, the ground all round,
@@ -1857,6 +1864,15 @@ ol {
   .lineup [contenteditable]:hover:not(:focus) {
     background: rgba(127, 127, 127, 0.08);
   }
+  .done-mark:hover {
+    background: var(--taste-track);
+  }
+  .done-mark:hover .done-rest {
+    display: none;
+  }
+  .done-mark:hover .done-undo {
+    display: flex;
+  }
 }
 
 @media (min-width: 561px) {
@@ -1915,7 +1931,7 @@ ol {
     </header>
     <noscript><p class="status">This view does not run scripts. Open the page in a browser.</p></noscript>
     <form id="gate" class="gate" hidden>
-      <p>Paste a GitHub token that can read thomasp2025/capture-review.</p>
+      <p>Paste a GitHub token for thomasp2025/capture-review: Contents read, Actions read and write.</p>
       <input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="GitHub token" />
     </form>
     <p id="status" class="status" hidden></p>
@@ -2149,6 +2165,26 @@ async function shellLoad() {
   }
 }
 
+// Sends an answer to the answer workflow of the repo, which keeps it on the
+// branch answer/<brand> for the watcher on the Mac. The token needs Actions
+// read and write for this; it reads the posts with Contents read only.
+async function shellSend(answer) {
+  let r;
+  try {
+    r = await fetch(`${API}/actions/workflows/answer.yml/dispatches`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token.get()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "main", inputs: { brand: answer.brand, answer: JSON.stringify(answer) } }),
+    });
+  } catch {
+    throw new Error("no network");
+  }
+  if (r.status === 204) return;
+  if (r.status === 401) throw new Error("the token was refused");
+  if (r.status === 403 || r.status === 404) throw new Error("the token cannot start the answer workflow. On GitHub, give it Actions read and write");
+  throw new Error(`GitHub said ${r.status}`);
+}
+
 // A 404 or 403: can the token see the repo at all?
 async function why(e) {
   try {
@@ -2209,9 +2245,10 @@ field.addEventListener("input", () => {
 // back. Approved, the board is locked and its foot says so.
 //
 // Every change is a command: undo and redo at the top right take it back or
-// do it again. Every choice stays on this device; approve or hold copies the
-// answer, which goes to the Claude session by paste. Nothing is sent anywhere
-// from here.
+// do it again. Every choice stays on this device until approve or hold sends
+// the answer: on the phone page to the answer workflow of the repo, on the
+// local page to npm run preview. The watcher on the Mac applies an approve to
+// the brand folder. Unapprove, on the Approved at the foot, takes it back.
 //
 // Made for Safari on a phone: a clip shows its first frame and plays muted,
 // inline, looping on tap, and pauses off screen. A tapped picture opens full
@@ -2400,9 +2437,11 @@ const short = (name) => name.split(" · ")[0];
 // device until the next post of the brand.
 function answerModel(r) {
   const key = `capture-answer:${r.brand}:${r.updated}`;
-  let state = { items: {}, brand: null, seen: {}, added: [] };
+  // brand: the verdict here (approve, hold, or open: an approval taken
+  // back). sent: the verdict last sent, and a digest of the answer it sent.
+  let state = { items: {}, brand: null, seen: {}, added: [], sent: null };
   try {
-    state = { items: {}, brand: null, seen: {}, added: [], ...JSON.parse(localStorage.getItem(key) ?? "{}") };
+    state = { items: {}, brand: null, seen: {}, added: [], sent: null, ...JSON.parse(localStorage.getItem(key) ?? "{}") };
   } catch {}
   const fire = (changed) => {
     for (const f of [...listeners]) f(changed);
@@ -2413,6 +2452,22 @@ function answerModel(r) {
     entries,
     get brand() {
       return state.brand;
+    },
+    // The verdict that stands: the one given here, else the post's own when
+    // the Mac applied an approve and posted it again.
+    get verdict() {
+      return state.brand ?? (r.verdict === "approve" ? "approve" : null);
+    },
+    // Approved, the board takes no change but its verdict.
+    get locked() {
+      return m.verdict === "approve";
+    },
+    // What is sent: every answer and what was added.
+    raw: () => ({ items: state.items, added: state.added }),
+    sent: () => state.sent,
+    markSent(v, digest) {
+      state.sent = { v, digest, at: new Date().toISOString() };
+      save();
     },
     add(e) {
       e.views = [];
@@ -2616,7 +2671,7 @@ class EditExtra extends Command {
   }
 }
 // An approved brand is locked: it takes no change but its verdict.
-const lockedOut = (c) => c?.m?.brand === "approve" && !(c instanceof SetVerdict);
+const lockedOut = (c) => !!c?.m?.locked && !(c instanceof SetVerdict);
 // The two stacks, for the whole page.
 const edits = (() => {
   const undos = [];
@@ -2740,7 +2795,7 @@ function answerText(r, m) {
   const c = changes(m);
   const name = (e) => `${e.n} ${e.name}`;
   const lines = [`Capture review: ${r.name}, ${r.brand} v${r.version}, posted ${r.updated}`];
-  lines.push(m.brand === "approve" ? "Approve" : m.brand === "hold" ? "Hold" : "No verdict yet");
+  lines.push(m.verdict === "approve" ? "Approve" : m.verdict === "hold" ? "Hold" : "No verdict yet");
   const rows = [
     ["pick", "Pick"],
     ["alternative", "Alternative"],
@@ -2774,27 +2829,25 @@ function answerText(r, m) {
   return lines.join("\n");
 }
 
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {}
-  const ta = h("textarea", { readonly: "", style: "position:fixed;top:0;left:0;opacity:0" });
-  ta.value = text;
-  document.body.append(ta);
-  ta.select();
-  let ok = false;
-  try {
-    ok = document.execCommand("copy");
-  } catch {}
-  ta.remove();
-  return ok;
+// Sends an answer to npm run preview, which keeps it for the watcher. The
+// phone page sends it to the answer workflow instead (shell.js).
+async function localSend(answer) {
+  const r = await fetch("/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(answer) });
+  if (!r.ok) throw new Error((await r.text()) || `the Mac said ${r.status}`);
+}
+const sendAnswer = shellSend;
+
+// A short digest of an answer, to know if what was sent has changed.
+function digestOf(text) {
+  let x = 5381;
+  for (let i = 0; i < text.length; i++) x = ((x * 33) ^ text.charCodeAt(i)) >>> 0;
+  return x.toString(36);
 }
 
 // One brand.
 function reviewCard(r) {
   const m = answerModel(r);
-  const locked = () => m.brand === "approve";
+  const locked = () => m.locked;
   // Words typed over where they stand, unless the board is locked.
   const typed = (el, o) => (locked() ? el : typeable(el, o));
 
@@ -2842,9 +2895,9 @@ function reviewCard(r) {
   const mark = logos.find((i) => i.id === "wordmark") ?? logos.find((i) => i.id === "header") ?? logos.find((i) => i.verdict === "pick") ?? logos[0];
   const look = brandLook(r.taste);
 
-  // Approve and hold, first at the foot of the board. A tap copies the
-  // answer, a tap again copies it again; the one pressed shows a check.
-  // Approve locks the board.
+  // Approve and hold, first at the foot of the board. A tap sends the
+  // answer; the one pressed shows a check. Approve locks the board. Hold
+  // tapped again, after a change, sends the answer again.
   const verdicts = ["approve", "hold"].map((v) =>
     h(
       "button",
@@ -2852,9 +2905,9 @@ function reviewCard(r) {
         type: "button",
         class: `verdict-btn ${v}`,
         "aria-pressed": "false",
-        onclick: async () => {
-          edits.run(new SetVerdict(m, v));
-          await copyAnswer();
+        onclick: () => {
+          if (m.brand === v) send();
+          else edits.run(new SetVerdict(m, v));
         },
       },
       icon("check"),
@@ -2862,30 +2915,60 @@ function reviewCard(r) {
     ),
   );
   const status = h("p", { class: "status-line", hidden: "" });
-  const answerPre = h("pre", { class: "answer-text" }, answerText(r, m));
-  const answerBox = h("div", { class: "answer", hidden: "" }, answerPre);
-  let copied = false;
   const say = (text) => {
     status.textContent = text;
     status.hidden = !text;
   };
-  async function copyAnswer() {
-    const ok = await copyText(answerText(r, m));
-    copied = ok;
-    say(ok ? "Copied" : "Copy failed: select it below");
-    answerBox.hidden = ok;
-  }
   const pressVerdicts = () => {
     for (const b of verdicts) b.setAttribute("aria-pressed", String(b.classList.contains(m.brand ?? "-")));
   };
+
+  // Sending. A verdict goes as soon as it is given, and on the next load if
+  // it did not go. An approval taken back goes too, so the Mac does not
+  // apply it. One send at a time; a failed one tries again in 30 seconds.
+  const digest = () => digestOf(JSON.stringify(m.raw()));
+  const owed = () => {
+    const v = m.brand;
+    const s = m.sent();
+    if (v === "approve" || v === "hold") return !s || s.v !== v || s.digest !== digest() ? v : null;
+    return s && (s.v === "approve" || s.v === "hold") ? "open" : null;
+  };
+  let sending = false;
+  let again = false;
+  let retry = null;
+  async function send() {
+    const v = owed();
+    if (!v) return;
+    if (sending) {
+      again = true;
+      return;
+    }
+    sending = true;
+    clearTimeout(retry);
+    say("Sending");
+    const d = digest();
+    try {
+      await sendAnswer({ brand: r.brand, version: r.version, posted: r.updated, verdict: v, ...m.raw(), text: answerText(r, m), sentAt: new Date().toISOString() });
+      m.markSent(v, d);
+      say(v === "open" ? "" : "Sent");
+    } catch (e) {
+      say(`Not sent: ${e.message}`);
+      retry = setTimeout(send, 30000);
+    } finally {
+      sending = false;
+      if (again) {
+        again = false;
+        send();
+      }
+    }
+  }
+  let lastVerdict = m.brand;
   m.on((changed) => {
     pressVerdicts();
-    answerPre.textContent = answerText(r, m);
-    if (changed && copied) {
-      copied = false;
-      say(m.brand ? "Changed: tap again to copy" : "");
-    }
-    if (!m.brand && !changed) say("");
+    if (m.brand !== lastVerdict) {
+      lastVerdict = m.brand;
+      send();
+    } else if (changed && m.brand === "hold" && m.sent()?.v === "hold") say("Changed: tap Hold to send it again");
   });
 
   // The decks: filled below, kind by kind, then colors, faces, copy and
@@ -3420,7 +3503,37 @@ function reviewCard(r) {
   edits.on(syncUndo);
   syncUndo();
   const verdictRow = h("div", { class: "verdict-row" }, ...verdicts, swipeAll);
-  const doneMark = h("p", { class: "done-mark", hidden: "" }, icon("check"), h("span", {}, "Approved"));
+  // Approved, the foot says so; on hover it offers Unapprove, which takes
+  // the approval back and opens the board again. A touch has no hover: the
+  // first tap shows Unapprove, the second does it.
+  let armed = false;
+  let touch = false;
+  let disarm = null;
+  const doneMark = h(
+    "button",
+    {
+      type: "button",
+      class: "done-mark",
+      hidden: "",
+      "aria-label": "Unapprove",
+      onpointerdown: (ev) => (touch = ev.pointerType !== "mouse"),
+      onmouseleave: () => setArmed(false),
+      onblur: () => setArmed(false),
+      onclick: () => {
+        if (touch && !armed) return setArmed(true);
+        setArmed(false);
+        edits.run(new SetVerdict(m, "open"));
+      },
+    },
+    h("span", { class: "done-rest" }, icon("check"), h("span", {}, "Approved")),
+    h("span", { class: "done-undo" }, icon("undo"), h("span", {}, "Unapprove")),
+  );
+  function setArmed(on) {
+    armed = on;
+    doneMark.classList.toggle("armed", on);
+    clearTimeout(disarm);
+    if (on) disarm = setTimeout(() => setArmed(false), 4000);
+  }
   const board = h(
     "section",
     { class: "card board" },
@@ -3434,7 +3547,7 @@ function reviewCard(r) {
       part("Copy", copyLineup("hero")),
       part("Statistics", copyLineup("stats")),
     ),
-    h("div", { class: "verdict" }, verdictRow, doneMark, status, answerBox),
+    h("div", { class: "verdict" }, verdictRow, doneMark, status),
   );
 
   // Approved, the board is locked: no x, no +, no typing, no swipe, and the
@@ -3455,7 +3568,9 @@ function reviewCard(r) {
   pressVerdicts();
   swipeWord();
   m.on(swipeWord);
-  if (m.brand === "hold") say("Tap again to copy");
+  // On load: a verdict sent shows Sent; one not sent yet goes now.
+  if (owed()) send();
+  else if (m.brand === "approve" || m.brand === "hold") say("Sent");
 
   const article = h("article", { class: "review" }, board);
   article.swipe = swipe;
