@@ -1873,6 +1873,16 @@ ol {
   .done-mark:hover .done-undo {
     display: flex;
   }
+  /* Just approved, under the mouse: it stays Approved till the mouse leaves. */
+  .done-mark.fresh:hover {
+    background: transparent;
+  }
+  .done-mark.fresh:hover .done-rest {
+    display: flex;
+  }
+  .done-mark.fresh:hover .done-undo {
+    display: none;
+  }
 }
 
 @media (min-width: 561px) {
@@ -3505,10 +3515,17 @@ function reviewCard(r) {
   const verdictRow = h("div", { class: "verdict-row" }, ...verdicts, swipeAll);
   // Approved, the foot says so; on hover it offers Unapprove, which takes
   // the approval back and opens the board again. A touch has no hover: the
-  // first tap shows Unapprove, the second does it.
+  // first tap shows Unapprove, the second does it. Just approved, it sits
+  // where Approve was, under the mouse: it waits for the mouse to leave it
+  // (or 1.5 seconds, for a touch), so a second click does not take it back.
   let armed = false;
   let touch = false;
   let disarm = null;
+  let fresh = false;
+  const settle = () => {
+    fresh = false;
+    doneMark.classList.remove("fresh");
+  };
   const doneMark = h(
     "button",
     {
@@ -3517,9 +3534,11 @@ function reviewCard(r) {
       hidden: "",
       "aria-label": "Unapprove",
       onpointerdown: (ev) => (touch = ev.pointerType !== "mouse"),
+      onpointerleave: settle,
       onmouseleave: () => setArmed(false),
       onblur: () => setArmed(false),
       onclick: () => {
+        if (fresh) return;
         if (touch && !armed) return setArmed(true);
         setArmed(false);
         edits.run(new SetVerdict(m, "open"));
@@ -3555,6 +3574,13 @@ function reviewCard(r) {
   let wasLocked = locked();
   const syncLock = () => {
     const on = locked();
+    if (on && !wasLocked) {
+      fresh = true;
+      doneMark.classList.add("fresh");
+      setTimeout(() => {
+        if (!doneMark.matches(":hover")) settle();
+      }, 1500);
+    }
     board.classList.toggle("is-locked", on);
     verdictRow.hidden = on;
     doneMark.hidden = !on;
