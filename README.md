@@ -37,7 +37,7 @@ is refused if it reaches any private repo but review-state, or can write to a pu
 for writing asks GitHub for a branch at a commit that cannot exist, so it never makes anything.
 
 They are kept in the localStorage of `thomasp2025.github.io`, which every page on that address shares.
-`Clear tokens` drops both.
+`Clear tokens` drops both, and the small pictures of the list, which the page also keeps there.
 
 ## What a session reads
 

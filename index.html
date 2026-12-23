@@ -6,7 +6,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0tU6BcHCkgw0ZEZ2M3bRI2M277LKrvUYRBTRGCWnAsY='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9jMN7V0TakYmLoibdoFU0AsChkHf067nyWk/iavHCpo='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
@@ -808,10 +808,10 @@ button {
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) 104px 104px 88px 80px;
+  grid-template-columns: 72px minmax(0, max-content) minmax(0, 1fr) 104px 104px 88px 80px;
   align-items: center;
   gap: 16px;
-  min-height: 52px;
+  min-height: 88px;
   font-size: 13px;
   line-height: 20px;
   color: var(--taste-ink-soft);
@@ -822,6 +822,17 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.row-pic {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-panel);
+}
+.row-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .row-project {
   font-size: 15px;
@@ -895,6 +906,10 @@ button {
   align-items: center;
   margin-top: -8px;
 }
+/* The name says it already. */
+.open .branch .chip ~ code {
+  display: none;
+}
 .open .chip {
   color: var(--taste-ink-soft);
 }
@@ -918,19 +933,6 @@ button {
 .trace summary {
   padding: 8px 0;
 }
-.notes .tr-value {
-  font-size: 13px;
-}
-.notes .tr-words {
-  margin: 0;
-}
-.verdict {
-  margin-left: 8px;
-  font-family: var(--taste-mono);
-  font-size: 11px;
-  color: var(--taste-ink-faint);
-}
-
 /* The comments, under the review, or beside it when there is room. */
 .thread {
   display: grid;
@@ -958,7 +960,6 @@ button {
   line-height: 20px;
   color: var(--taste-ink-soft);
 }
-.compose:not(:empty) ~ .hint,
 .hint:empty,
 .compose:empty,
 .says:empty {
@@ -1310,39 +1311,46 @@ body:has(.draft) ~ .sel {
     overflow-y: auto;
   }
 }
-/* On a phone a review is two lines: the project and when, then what it is and
-   where it stands. Delete is in the review. */
+/* On a phone a review is its picture and two lines: the project and when, then
+   what it is and where it stands. */
 @media (max-width: 860px) {
   .top {
     gap: 8px;
   }
   .row-open {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: 72px auto minmax(0, 1fr) auto;
+    grid-template-rows: 1fr 1fr;
     gap: 0 12px;
-    padding: 12px 0;
+  }
+  .row-pic {
+    grid-row: span 2;
   }
   .row-project {
-    order: 1;
-    grid-column: span 2;
+    grid-column: 2 / span 2;
+    align-self: end;
   }
   .row-date {
-    order: 2;
-  }
-  .row-id {
-    order: 3;
+    grid-area: 1 / 4;
+    align-self: end;
   }
   .row-kind {
-    order: 4;
+    grid-area: 2 / 2;
+    align-self: start;
+  }
+  .row-id {
+    grid-area: 2 / 3;
+    align-self: start;
   }
   .row-state {
-    order: 5;
+    grid-area: 2 / 4;
+    align-self: start;
     text-align: right;
   }
   .row-comments {
     display: none;
   }
-  .row .icon + .icon {
-    display: none;
+  .row-do {
+    flex-direction: column;
   }
   .bar {
     margin: 0 -16px 8px;
@@ -1473,6 +1481,7 @@ function forgetTokens() {
 }
 if (location.hash === "#forget") {
   forgetTokens();
+  store.clear("adscn-review-thumbs");
   try {
     history.replaceState(null, "", location.pathname);
   } catch {}
@@ -1850,12 +1859,16 @@ function markRead(branch, updated) {
 }
 const isAnswered = (run, branch) => run.stage === "approved" || marked(branch, "answered", run.updated);
 
+const plain = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
 function rowOf({ run, problem, branch }, read) {
   if (problem) return { branch, project: branch.slice(PREFIX.length), id: problem.where, kind: "Invalid", state: "Unread", updated: "", archived: marked(branch, "archived", ""), deleted: marked(branch, "deleted", "") };
   return {
     branch,
     project: run.fill ? run.fill.name : run.title,
-    id: run.template,
+    // Said once: the id only where it is not the project again.
+    id: plain(run.fill ? run.fill.name : run.title) === plain(run.template) ? "" : run.template,
+    thumb: thumbKey(run),
     kind: kindOf(run),
     state: isAnswered(run, branch) ? "Answered" : read[branch] === run.updated ? "Read" : "Unread",
     updated: run.updated,
@@ -1874,6 +1887,135 @@ const iconButton = (icon, label, onclick) => {
   b.innerHTML = ICONS[icon];
   return b;
 };
+
+// A picture for each row, made here from a review's own media: a still of it,
+// else a frame of its opening beat, which is a clip of a few kilobytes. The
+// whole ad only where there is nothing smaller. Kept on the device, small, by
+// the hash of its source, and gone with the tokens.
+const THUMBS = "adscn-review-thumbs";
+const THUMB = 144; // px a side, twice what a row shows
+let thumbs = null; // branch -> { key, url }
+const readThumbs = () => {
+  if (!thumbs) {
+    try {
+      thumbs = JSON.parse(store.get(THUMBS) || "{}");
+    } catch {
+      thumbs = {};
+    }
+  }
+  return thumbs;
+};
+function thumbSources(run) {
+  const first = (m) => SHELL_FORMATS.map((f) => m?.[f]).find(Boolean);
+  const still = run.candidates?.find((c) => c.still);
+  if (still) return [still.src];
+  if (run.sheet?.src && !run.candidates && !run.beats) return [run.sheet.src];
+  const beats = run.beats?.items ?? [];
+  const small = beats.map((b) => first(b.ours) ?? first((b.vignettes?.find((v) => v.verdict === "pick") ?? b.vignettes?.[0])?.clips)).filter(Boolean);
+  const whole = [run.candidates?.[0]?.src, run.formats?.find((f) => f.ours)?.ours, run.formats?.find((f) => f.reference)?.reference].filter(Boolean);
+  return [...small.slice(0, 3), ...whole.slice(0, 1)];
+}
+const thumbKey = (run) => thumbSources(run)[0] ?? "";
+
+// One picture or one frame, cut square. busy says if there is much to see: an
+// ad can open on a plain ground.
+async function thumbFrom(key, run) {
+  const [, sha, ext] = key.match(/^gh:([0-9a-f]+)\.(\w+)$/) ?? [];
+  const url = URL.createObjectURL(new Blob([await (await gh(`git/blobs/${sha}`, RAW, 0)).arrayBuffer()], { type: MIME[ext] ?? "" }));
+  const film = /^(mp4|m4v|mov|webm)$/.test(ext);
+  const m = film ? h("video", { playsinline: "", preload: "auto" }) : new Image();
+  try {
+    const on = (e) =>
+      new Promise((done, fail) => {
+        const late = setTimeout(() => fail(new Error("late")), 15000);
+        m.addEventListener(e, () => (clearTimeout(late), done()), { once: true });
+        m.addEventListener("error", () => (clearTimeout(late), fail(new Error("unreadable"))), { once: true });
+      });
+    if (film) m.muted = true;
+    const there = on(film ? "loadeddata" : "load");
+    m.src = url;
+    await there;
+    if (film) {
+      // Late in the clip, once its words are in. A whole ad: near its start.
+      const at = Math.min(m.duration * 0.7, 1.5);
+      const seeked = on("seeked");
+      m.currentTime = at || 0.1;
+      await seeked;
+    }
+    let [w, hh] = film ? [m.videoWidth, m.videoHeight] : [m.naturalWidth, m.naturalHeight];
+    // A contact sheet: its first cell.
+    if (key === run.sheet?.src) {
+      w /= run.sheet.columns;
+      hh /= Math.ceil(run.sheet.count / run.sheet.columns);
+    }
+    // A tall ad has its words above the middle.
+    const side = Math.min(w, hh);
+    const canvas = h("canvas", { width: String(THUMB), height: String(THUMB) });
+    const c = canvas.getContext("2d", { willReadFrequently: true });
+    c.drawImage(m, (w - side) / 2, (hh - side) * 0.35, side, side, 0, 0, THUMB, THUMB);
+    const d = c.getImageData(0, 0, THUMB, THUMB).data;
+    let sum = 0;
+    let squares = 0;
+    const n = d.length / 4;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = (d[i] + d[i + 1] + d[i + 2]) / 3;
+      sum += v;
+      squares += v * v;
+    }
+    return { url: canvas.toDataURL("image/jpeg", 0.75), busy: Math.sqrt(squares / n - (sum / n) ** 2) };
+  } finally {
+    if (film) m.removeAttribute("src");
+    URL.revokeObjectURL(url);
+  }
+}
+// Four at a time, and only for a row that is near the view.
+let thumbsOn = 0;
+const thumbLine = [];
+const making = new Map(); // branch -> key
+async function makeThumb(branch) {
+  const run = branches.get(branch)?.item.run;
+  const key = run && thumbKey(run);
+  if (!key || making.get(branch) === key || readThumbs()[branch]?.key === key) return;
+  making.set(branch, key);
+  if (thumbsOn >= 4) await new Promise((go) => thumbLine.push(go));
+  thumbsOn++;
+  try {
+    let best = null;
+    for (const k of thumbSources(run)) {
+      const t = await thumbFrom(k, run).catch(() => null);
+      if (t && (!best || t.busy > best.busy)) best = t;
+      if (best?.busy > 12) break;
+    }
+    if (!best || !token.get()) return;
+    for (const b of Object.keys(readThumbs())) if (refs && !refs.has(b)) delete thumbs[b];
+    thumbs[branch] = { key, url: best.url };
+    store.set(THUMBS, JSON.stringify(thumbs));
+    for (const el of list.querySelectorAll(".row-pic")) if (el.dataset.branch === branch) el.replaceChildren(h("img", { src: best.url, alt: "" }));
+  } finally {
+    making.delete(branch);
+    thumbsOn--;
+    thumbLine.shift()?.();
+  }
+}
+const nearRow = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      nearRow.unobserve(e.target);
+      makeThumb(e.target.dataset.branch);
+    }
+  },
+  { rootMargin: "300px 0px" },
+);
+function thumbOf(branch) {
+  const run = branches.get(branch)?.item.run;
+  const el = h("span", { class: "row-pic", "data-branch": branch });
+  const had = readThumbs()[branch];
+  // An older picture stands until the new one is made.
+  if (had) el.append(h("img", { src: had.url, alt: "" }));
+  if (run && had?.key !== thumbKey(run)) nearRow.observe(el);
+  return el;
+}
 
 // The list: one line a review, newest first, drawn again only when it changed.
 let listed = "";
@@ -1898,11 +2040,12 @@ function drawList(archived) {
         h(
           "a",
           { class: "row-open", href: linkTo(r.branch) },
+          thumbOf(r.branch),
           h("span", { class: "row-project" }, r.project),
           h("span", { class: "row-id" }, r.id),
           h("span", { class: "row-kind" }, r.kind),
           h("span", { class: "row-comments" }, r.comments ? `${r.comments} comment${r.comments > 1 ? "s" : ""}` : ""),
-          h("span", { class: "row-state" }, r.state),
+          h("span", { class: "row-state" }, r.state === "Read" ? "" : r.state),
           r.updated ? h("time", { class: "row-date", datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated)) : h("span", { class: "row-date" }),
         ),
         h(
@@ -1919,7 +2062,7 @@ function drawList(archived) {
 }
 
 // One review, full screen: back, what can be done with it, the card as in the
-// inbox page, its comments and its notes.
+// inbox page and its comments. Archive and delete are in the list alone.
 let opened = null; // { branch, json, card, thread }
 function shut() {
   if (!opened) return;
@@ -1993,7 +2136,6 @@ async function drawOpen(branch) {
     if (opened !== mine) return;
     shownRun = run;
     card = runCard(run);
-    for (const d of card.querySelectorAll("details")) d.open = true;
     card.querySelector(".branch")?.prepend(h("span", { class: "chip" }, kindOf(run)));
     markRead(branch, updated);
   }
@@ -2003,7 +2145,7 @@ async function drawOpen(branch) {
   mine.thread = h("section", { class: "thread", "aria-label": "Comments" });
   openView.replaceChildren(
     h("div", { class: "bar" }, back(), mine.acts),
-    h("div", { class: "sheet" }, card, item.run ? mine.thread : null, item.run ? notes(item.run) : null),
+    h("div", { class: "sheet" }, card, item.run ? mine.thread : null),
   );
   scrollTo(0, 0);
   drawAround(item);
@@ -2014,41 +2156,17 @@ function drawAround(item) {
   const { branch, run } = item;
   document.title = `${run ? (run.fill ? `${run.fill.name} in ${run.title}` : run.title) : branch} · Review`;
   const posted = run?.updated ?? "";
-  const archived = marked(branch, "archived", posted);
   const said = run && marked(branch, "answered", posted);
-  const json = JSON.stringify([archived, said]);
+  const json = JSON.stringify([said]);
   if (opened.around !== json) {
     opened.around = json;
-    const away = (field, on) => async () => {
-      if (await setMark(branch, field, on)) location.hash = "#/";
-    };
     opened.acts.replaceChildren(
       ...[
         run && run.stage !== "approved" ? h("button", { type: "button", class: "quiet", "aria-pressed": String(!!said), onclick: () => setMark(branch, "answered", !said) }, said ? "Answered" : "Mark answered") : null,
-        h("button", { type: "button", class: "quiet", onclick: archived ? () => setMark(branch, "archived", false) : away("archived", true) }, archived ? "Move to inbox" : "Archive"),
-        h("button", { type: "button", class: "quiet", onclick: away("deleted", true) }, "Delete"),
       ].filter(Boolean),
     );
   }
   if (run) drawThread(opened, opened.run ?? run);
-}
-
-// The words of the review: what the run wrote about each candidate.
-function notes(run) {
-  const rows = (run.beats?.items ?? []).flatMap((b) => (b.vignettes ?? []).filter((v) => v.note).map((v) => ({ b, v })));
-  if (!rows.length) return null;
-  return h(
-    "details",
-    { class: "trace notes", open: "" },
-    h("summary", {}, "Notes"),
-    h(
-      "ol",
-      { class: "tr-list" },
-      ...rows.map(({ b, v }) =>
-        h("li", { class: "tr" }, h("span", { class: "tr-slot" }, b.id), h("span", { class: "tr-value" }, v.name, v.verdict ? h("span", { class: "verdict" }, v.verdict) : null), h("span", { class: "tr-words" }, v.note)),
-      ),
-    ),
-  );
 }
 
 // The two token fields. Each says what it holds and why it was refused.
@@ -2112,6 +2230,8 @@ for (const which of ["read", "state"]) {
 byId("clear").addEventListener("click", () => {
   forgetTokens();
   store.clear(READ);
+  store.clear(THUMBS);
+  thumbs = null;
   refs = null;
   branches.clear();
   forgetState();
@@ -2324,8 +2444,8 @@ const stateUrl = (path, type = MIME[path.split(".").pop()] ?? "") => {
   return fromState(sha, async (r) => URL.createObjectURL(new Blob([await r.arrayBuffer()], { type })));
 };
 
-// Where a comment is: the frame, or from one to another, and the file.
-const whenOf = (t, video) => [t ? clockOf(t.seconds) + (t.end ? ` to ${clockOf(t.end.seconds)}` : "") : video ? "Still" : "Page", video ? h("span", {}, video.split("/").pop()) : null].filter(Boolean);
+// Where a comment is: the frame, or from one to another.
+const whenOf = (t, video) => [t ? clockOf(t.seconds) + (t.end ? ` to ${clockOf(t.end.seconds)}` : "") : video ? "Still" : "Page"];
 const clockOf = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
 
 // The thread of the open review: what can be said, what is being said, and
@@ -2363,7 +2483,7 @@ async function drawThread(o, run) {
     head,
     o.compose,
     stateWhy ? h("p", { class: "hint" }, stateWhy) : "",
-    good.length ? h("ol", { class: "said" }, ...good.map((x) => o.lines.get(x.p))) : h("p", { class: "hint" }, matchMedia("(hover: hover)").matches ? "Drag anywhere to comment." : "None yet."),
+    good.length ? h("ol", { class: "said" }, ...good.map((x) => o.lines.get(x.p))) : "",
   );
 }
 
@@ -2692,6 +2812,7 @@ async function saveComment(o, run) {
 // The same box can record. Space, while nothing is typed yet, plays the review
 // and records what is in the box; Space again stops. A tap on the pill under
 // the box does the same. So a drag is a picture, and a drag and Space a clip.
+// With no box open, Space plays and stops the review.
 //
 // A finger has to scroll as well, so on a touch screen the Comment button
 // turns the next drag into a box.
@@ -2806,9 +2927,12 @@ addEventListener("pointerup", (e) => {
 addEventListener("pointercancel", (e) => from && e.pointerId === from.id && endDrag(false));
 addEventListener("dragstart", (e) => !openView.hidden && e.preventDefault());
 
+let byTab = false; // the focus was moved with the keyboard
+addEventListener("pointerdown", () => (byTab = false), true);
 addEventListener(
   "keydown",
   (e) => {
+    if (e.key === "Tab") byTab = true;
     if (openView.hidden) return;
     if (e.key === "Escape") {
       if (from?.on) endDrag(false);
@@ -2826,8 +2950,17 @@ addEventListener(
       if (d) take(d.frames).then((ok) => ok && clip());
       return;
     }
-    if (!draft || draft.saving) return;
     const t = e.target;
+    // With no box open, Space plays and stops the review, as in any player.
+    // Only a button reached with Tab keeps it.
+    if (!draft) {
+      const { control } = reviewOf() ?? {};
+      if (!control || !byId("zoom").hidden || t.closest?.("input, textarea, audio") || (byTab && t.closest?.("button, a, summary"))) return;
+      e.preventDefault();
+      if (!e.repeat) control.toggle();
+      return;
+    }
+    if (draft.saving) return;
     // Once there are words, a space is a space. A button in focus keeps its key.
     const free = draft.clipping || !draft.words.value;
     if (!free || (t !== draft.words && t.closest?.("button, a, input, textarea, summary, audio"))) return;
@@ -3589,6 +3722,7 @@ function player(formats, beats, late) {
     stage,
     pause: () => setPlaying(false),
     play: () => setPlaying(true),
+    toggle: () => setPlaying(!playing),
     go(src, t) {
       const f = formats.find((x) => x.ours === src || x.reference === src);
       if (f) {
@@ -3828,6 +3962,7 @@ function audition(r, formats) {
     stage,
     pause: () => setPlaying(false),
     play: () => setPlaying(true),
+    toggle: () => setPlaying(!playing),
     go(src, t) {
       const f = formats.find((x) => x.reference === src);
       const i = list.findIndex((c) => c.src === src);
