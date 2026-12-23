@@ -1,10 +1,12 @@
 <!doctype html>
 <!-- The adscn review inbox for the phone. Built by npm run shell from the
-     inbox page: do not edit here. It holds no private content: it keeps a
-     GitHub token on this device and reads the runs from the repo. -->
+     inbox page: do not edit here. It holds no private content: it keeps two
+     GitHub tokens on this device, reads the runs from one private repo and
+     keeps the state and the comments in another. See the readme. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sIh8T4FGSqFPNip/cBI9UKzxTq/N9aWMOneWVKopJH0='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
@@ -684,33 +686,62 @@ button {
   }
 }
 
-/* The token field: one line and one field. */
-.gate {
-  display: grid;
-  gap: 12px;
-  max-width: 680px;
-  margin: 8px 0 0;
+/* The phone page on top of inbox.css: the list, the open review, the comments
+   and the tokens. Every size is a step of 4; type is 22, 15, 13 and mono 12
+   or 11, as in taste.md. */
+[hidden] {
+  display: none !important;
 }
-.gate p {
-  margin: 0;
+.top {
+  gap: 24px;
+  margin-bottom: 8px;
 }
-.gate input {
-  width: 100%;
-  height: 48px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--taste-radius-inner);
-  background: var(--taste-track);
+.top .mark {
+  text-decoration: none;
+}
+.tabs {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+.tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: var(--taste-radius-control);
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--taste-ink-soft);
+  text-decoration: none;
+  transition: color 150ms var(--taste-ease);
+}
+.tabs a[aria-current="page"],
+[data-view="gate"] #tab-tokens {
   color: var(--taste-ink);
-  font-family: var(--taste-mono);
-  font-size: 16px;
-  outline: none;
 }
-.gate input:focus {
-  background: var(--taste-selected);
+[data-view="gate"] .tabs a:not(#tab-tokens) {
+  color: var(--taste-ink-soft);
+}
+#tab-tokens {
+  margin-left: auto;
+}
+.count {
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--taste-ink-soft);
+}
+/* An open review has the screen to itself: its bar takes the place of the top. */
+[data-view="open"] {
+  max-width: 1680px;
+}
+[data-view="open"] .top {
+  display: none;
 }
 .status {
-  margin: 8px 0 0;
+  margin: 8px 0 16px;
   max-width: 680px;
   font-family: var(--taste-mono);
   font-size: 12px;
@@ -718,123 +749,777 @@ button {
   color: var(--taste-ink-soft);
   overflow-wrap: anywhere;
 }
-[hidden] {
-  display: none !important;
+
+/* A quiet button, and the one light one of the composer. */
+.quiet,
+.solid,
+.icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-track);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--taste-ink-body);
+  white-space: nowrap;
+  transition: color 150ms var(--taste-ease), background-color 150ms var(--taste-ease);
 }
+.quiet[aria-pressed="true"] {
+  background: var(--taste-selected);
+  color: var(--taste-ink);
+}
+.solid {
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+}
+.quiet:disabled,
+.solid:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.icon {
+  width: 44px;
+  padding: 0;
+  background: none;
+  color: var(--taste-ink-faint);
+}
+
+/* The list: one line a review. */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  margin: 0 -12px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--taste-radius-inner);
+  transition: background-color 150ms var(--taste-ease);
+}
+.row-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) 104px 104px 88px 80px;
+  align-items: center;
+  gap: 16px;
+  min-height: 52px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--taste-ink-soft);
+  text-decoration: none;
+}
+.row-open > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-project {
+  font-size: 15px;
+  color: var(--taste-ink-body);
+}
+.row[data-state="unread"] .row-project {
+  font-weight: 500;
+  color: var(--taste-ink);
+}
+.row[data-state="unread"] .row-state {
+  color: var(--taste-ink);
+}
+.row[data-state="answered"] .row-state,
+.row[data-state="read"] .row-state {
+  color: var(--taste-ink-faint);
+}
+.row-id {
+  font-family: var(--taste-mono);
+  font-size: 12px;
+}
+.row-date {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.row-do {
+  display: flex;
+}
+
+/* The open review: a bar that stays, then the card without its panel. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  margin: 0 0 8px;
+  background: var(--taste-ground);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin-left: -4px;
+  padding: 0 12px 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--taste-ink-body);
+  text-decoration: none;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+.open .card {
+  gap: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.open .branch {
+  align-items: center;
+  margin-top: -8px;
+}
+.open .chip {
+  color: var(--taste-ink-soft);
+}
+.player {
+  position: relative;
+}
+/* Clear of the bar when a comment or a candidate brings it into view. */
+.open .stage {
+  scroll-margin: 88px 0 72px;
+}
+.lost {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: 680px;
+  padding: 24px 0;
+}
+.lost p {
+  margin: 0;
+}
+.trace summary {
+  padding: 8px 0;
+}
+.notes .tr-value {
+  font-size: 13px;
+}
+.notes .tr-words {
+  margin: 0;
+}
+.verdict {
+  margin-left: 8px;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  color: var(--taste-ink-faint);
+}
+
+/* The comments, under the review, or beside it when there is room. */
+.thread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+.thread-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.thread h2,
+.gate h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--taste-ink);
+}
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--taste-ink-soft);
+}
+.hint:empty,
+.compose:empty,
+.says:empty {
+  display: none;
+}
+.compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-panel);
+}
+.compose textarea {
+  display: block;
+  width: 100%;
+  min-height: 88px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-track);
+  color: var(--taste-ink);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+.compose textarea::placeholder {
+  color: var(--taste-ink-faint);
+}
+.draft,
+.voice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.thread audio {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  color-scheme: dark;
+}
+.voice-time {
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--taste-ink-soft);
+}
+.voice-time.long {
+  color: var(--taste-ink);
+}
+.said {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-panel);
+}
+.line-go {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.line-pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-ground);
+  overflow: hidden;
+}
+.line-pic img {
+  max-width: 100%;
+  max-height: 88px;
+}
+.line-pic img:not([src]) {
+  display: none;
+}
+.line-words {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.line-at,
+.line-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--taste-ink-faint);
+  overflow-wrap: anywhere;
+}
+.line-at {
+  color: var(--taste-ink-soft);
+}
+.line-text {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--taste-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The drag, the box it leaves, and the box of a comment gone back to. */
+.cover {
+  position: absolute;
+  z-index: 2;
+  cursor: crosshair;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sel,
+.was {
+  position: absolute;
+  z-index: 1;
+  outline: 2px solid var(--taste-ink);
+  box-shadow: 0 0 0 3px var(--taste-scrim);
+  pointer-events: none;
+}
+
+/* The tokens. */
+.gate {
+  display: grid;
+  gap: 40px;
+  max-width: 680px;
+  margin: 16px 0 0;
+}
+.gate form {
+  display: grid;
+  gap: 12px;
+}
+.gate p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--taste-ink-soft);
+}
+.gate .says {
+  color: var(--taste-ink);
+}
+.held {
+  margin-left: 8px;
+  font-family: var(--taste-mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--taste-ink-faint);
+}
+.gate input {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-track);
+  color: var(--taste-ink);
+  font-family: var(--taste-mono);
+  font-size: 16px;
+}
+.gate input::placeholder {
+  color: var(--taste-ink-faint);
+}
+.foot {
+  margin-top: 40px;
+}
+.foot .quiet {
+  background: none;
+  padding: 0;
+  color: var(--taste-ink-soft);
+}
+
+.toast {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: calc(100% - 32px);
+  min-height: 44px;
+  padding: 4px 4px 4px 16px;
+  border-radius: var(--taste-radius-inner);
+  background: var(--taste-selected);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--taste-ink);
+}
+.toast:not(:has(button)) {
+  padding-right: 16px;
+}
+.toast .quiet {
+  height: 36px;
+  background: none;
+  color: var(--taste-ink);
+}
+
+@media (hover: hover) {
+  .tabs a:hover,
+  .back:hover,
+  .foot .quiet:hover {
+    color: var(--taste-ink);
+  }
+  .row:hover {
+    background: var(--taste-panel);
+  }
+  .quiet:not(:disabled):hover {
+    background: var(--taste-selected);
+    color: var(--taste-ink);
+  }
+  .foot .quiet:hover,
+  .toast .quiet:hover {
+    background: none;
+  }
+  .solid:not(:disabled):hover {
+    background: var(--taste-ink-body);
+  }
+  .icon:hover {
+    color: var(--taste-ink);
+  }
+}
+
+@media (min-width: 1100px) {
+  .sheet {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto 1fr;
+    gap: 32px 40px;
+  }
+  .thread {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 68px;
+    max-height: calc(100vh - 84px);
+    overflow-y: auto;
+  }
+}
+/* On a phone a review is two lines: the project and when, then what it is and
+   where it stands. Delete is in the review. */
+@media (max-width: 860px) {
+  .top {
+    gap: 8px;
+  }
+  .row-open {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 12px;
+    padding: 12px 0;
+  }
+  .row-project {
+    order: 1;
+    grid-column: span 2;
+  }
+  .row-date {
+    order: 2;
+  }
+  .row-id {
+    order: 3;
+  }
+  .row-kind {
+    order: 4;
+  }
+  .row-state {
+    order: 5;
+    text-align: right;
+  }
+  .row-comments {
+    display: none;
+  }
+  .row .icon + .icon {
+    display: none;
+  }
+  .bar {
+    margin: 0 -16px 8px;
+    padding: 0 16px;
+  }
+  .bar .quiet {
+    padding: 0 12px;
+  }
+}
+
     </style>
   </head>
   <body>
     <header class="top">
-      <span class="mark">adscn</span>
-      <span class="mark-sub">review</span>
+      <a class="mark" href="#/">adscn <span class="mark-sub">review</span></a>
+      <nav class="tabs" aria-label="Reviews">
+        <a id="tab-inbox" href="#/">Inbox</a>
+        <a id="tab-archived" href="#/archived">Archived</a>
+        <a id="tab-tokens" href="#/tokens">Tokens</a>
+      </nav>
     </header>
     <noscript><p class="status">This view does not run scripts. Open the page in a browser.</p></noscript>
-    <form id="gate" class="gate" hidden>
-      <p>Paste a GitHub token that can read thomasp2025/adscn.</p>
-      <input id="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="GitHub token" />
-    </form>
-    <p id="status" class="status" hidden></p>
-    <main id="runs" class="runs"></main>
-    <p id="empty" class="empty" hidden>No runs yet.</p>
+    <p id="status" class="status" role="status" hidden></p>
+    <main>
+      <section id="inbox" aria-label="Inbox" hidden>
+        <ol id="runs" class="rows"></ol>
+        <p id="empty" class="empty" hidden></p>
+      </section>
+      <section id="open" class="open" hidden></section>
+      <section id="gate" class="gate" aria-label="Tokens" hidden>
+        <form id="read-form">
+          <h2>Read reviews <span id="read-held" class="held"></span></h2>
+          <p>A fine grained GitHub token for thomasp2025/adscn alone, with Contents set to Read-only.</p>
+          <input id="read-field" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Read token" />
+          <p id="read-says" class="says" role="status"></p>
+        </form>
+        <form id="state-form">
+          <h2>Archive and comment <span id="state-held" class="held"></span></h2>
+          <p>A second one for thomasp2025/review-state alone, with Contents set to Read and write. A token that can reach any other repo is refused.</p>
+          <input id="state-field" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="Write token" />
+          <p id="state-says" class="says" role="status"></p>
+        </form>
+      </section>
+    </main>
+    <footer class="foot"><button id="clear" type="button" class="quiet" hidden>Clear tokens</button></footer>
+    <div id="toast" class="toast" role="status" hidden></div>
     <div id="zoom" class="zoom" hidden>
       <div class="zoom-frame"><span class="n"></span></div>
     </div>
     <script type="module">
-// The phone page: the review inbox (inbox.js, which follows this in the built
-// page) reading GitHub instead of npm run inbox. scripts/build-shell.ts makes
-// it one file and publishes it at thomasp2025.github.io/review-shell. Nothing
-// private is in it: it keeps a GitHub token on the device and reads every
-// branch review/<template> of the repo through the API, each one a run that
-// npm run review -- <stage> ... --push put there, and every fill review,
-// review/fill/<brand>/<template>. Media come as blobs, by hash.
+// The phone page: the review inbox reading GitHub instead of npm run inbox.
+// scripts/build-shell.ts makes it one file, with comments.js and inbox.js
+// after this one, and publishes it at thomasp2025.github.io/review-shell.
+// Nothing private is in it: it keeps two GitHub tokens on the device.
+//
+// The first reads adscn: every branch review/<template> is a run that
+// npm run review -- <stage> ... --push put there, and every fill review is
+// review/fill/<brand>/<template>. Media come as blobs, by hash. The second
+// writes review-state and nothing else (comments.js). A token that could write
+// anywhere else is refused, so what this page holds can never touch the code.
+//
+// The page is a list like a mail inbox. The address says what is open:
+//   #/                 the inbox
+//   #/archived         the archived reviews
+//   #/r/<branch>       one review, full screen, such as #/r/review/walkthrough
+//   #/tokens           the two tokens
 
 const REPO = "thomasp2025/adscn";
+const STATE_REPO = "thomasp2025/review-state";
 const PREFIX = "review/";
-const KEY = "adscn-review-token";
-const API = `https://api.github.com/repos/${REPO}`;
+const HOST = "https://api.github.com";
 const RAW = "application/vnd.github.raw";
 const SHELL_FORMATS = ["9:16", "1:1", "16:9"];
 const SHELL_STAGES = ["measuring", "auditioning", "building", "rendering", "ready", "approved"];
 const MIME = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: "video/webm", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
-const gate = document.getElementById("gate");
-const field = document.getElementById("token");
-const status = document.getElementById("status");
+const byId = (id) => document.getElementById(id);
+const inboxView = byId("inbox");
+const openView = byId("open");
+const gate = byId("gate");
+const status = byId("status");
+const toast = byId("toast");
 
-// The token. If storage is refused it lasts until the page closes.
-let held = "";
-const token = {
-  get() {
+// localStorage, or memory while the page is open when storage is refused.
+const memory = new Map();
+const store = {
+  get(k) {
     try {
-      return localStorage.getItem(KEY) || held;
+      return localStorage.getItem(k) ?? memory.get(k) ?? "";
     } catch {
-      return held;
+      return memory.get(k) ?? "";
     }
   },
-  set(v) {
-    held = v;
+  set(k, v) {
+    memory.set(k, v);
     try {
-      localStorage.setItem(KEY, v);
+      localStorage.setItem(k, v);
     } catch {}
   },
-  clear() {
-    held = "";
+  clear(k) {
+    memory.delete(k);
     try {
-      localStorage.removeItem(KEY);
+      localStorage.removeItem(k);
     } catch {}
   },
 };
-if (location.hash === "#forget") {
+// A token, and whether it passed its check. One kept from before the checks
+// is checked on the next load.
+const keep = (k) => ({
+  get: () => store.get(k),
+  get checked() {
+    return store.get(`${k}-checked`) === "yes";
+  },
+  set(v) {
+    store.set(k, v);
+    store.set(`${k}-checked`, "yes");
+  },
+  clear() {
+    store.clear(k);
+    store.clear(`${k}-checked`);
+  },
+});
+const token = keep("adscn-review-token");
+const stateToken = keep("adscn-review-state-token");
+function forgetTokens() {
   token.clear();
+  stateToken.clear();
+}
+if (location.hash === "#forget") {
+  forgetTokens();
   try {
     history.replaceState(null, "", location.pathname);
   } catch {}
 }
 
-// One GitHub API call with the token.
-async function gh(path, accept = "application/vnd.github+json") {
-  const r = await fetch(path.startsWith("https:") ? path : path ? `${API}/${path}` : API, {
-    headers: { Authorization: `Bearer ${token.get()}`, Accept: accept },
+// One GitHub API call with a token. wait is the longest it may take: a call
+// that hangs must not hold the list. Only a blob may come from the browser's
+// cache, as its hash never changes; anything else would be up to a minute old.
+async function call(secret, path, { accept = "application/vnd.github+json", wait = 20000, method = "GET", body } = {}) {
+  const r = await fetch(`${HOST}/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${secret}`, Accept: accept },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    ...(path.includes("/git/blobs/") ? {} : { cache: "no-store" }),
+    ...(wait ? { signal: AbortSignal.timeout(wait) } : {}),
   });
   if (!r.ok) {
     const e = new Error(`GitHub said ${r.status}`);
     e.status = r.status;
-    e.spent = r.headers.get("x-ratelimit-remaining") === "0";
+    e.spent = r.headers.get("x-ratelimit-remaining") === "0" || r.status === 429;
     throw e;
   }
   return r;
+}
+const gh = (path, accept, wait) => call(token.get(), `repos/${REPO}${path && `/${path}`}`, { ...(accept ? { accept } : {}), ...(wait !== undefined ? { wait } : {}) });
+
+// Can this token write to a repo? Asks for a branch at a commit that cannot
+// exist, so nothing is ever made: GitHub answers 422 to a token that may write
+// and 403 or 404 to one that may not. Any other answer is not an answer.
+async function canWrite(secret, repo) {
+  try {
+    await call(secret, `repos/${repo}/git/refs`, { method: "POST", body: { ref: "refs/heads/review-shell-check", sha: "0".repeat(40) } });
+  } catch (e) {
+    if (e.status === 422 || e.status === 409) return true;
+    if ((e.status === 403 || e.status === 404) && !e.spent) return false;
+    throw e;
+  }
+  return true;
+}
+async function sees(secret, repo) {
+  try {
+    await call(secret, `repos/${repo}`);
+    return true;
+  } catch (e) {
+    if ((e.status === 403 || e.status === 404) && !e.spent) return false;
+    throw e;
+  }
+}
+// What is wrong with a token, or "". The read token must not write to adscn;
+// the write token must write to review-state and to no other repo.
+async function refusal(which, v) {
+  if (!/^github_pat_\w{20,}$/.test(v)) return "That is not a fine grained token. It starts with github_pat_.";
+  if (which === "read") {
+    if (!(await sees(v, REPO))) return `This token cannot see ${REPO}.`;
+    if (await canWrite(v, REPO)) return `This token can write to ${REPO}. Make one with Contents set to Read-only.`;
+    return "";
+  }
+  if (v === token.get() || (await sees(v, REPO))) return `This token reaches ${REPO}. Make one for ${STATE_REPO} alone.`;
+  if (!(await sees(v, STATE_REPO))) return `This token cannot see ${STATE_REPO}.`;
+  // Public repos show to every token, so those are asked; a private one that
+  // shows was given.
+  const others = (await (await call(v, "user/repos?per_page=100")).json()).filter((r) => r.full_name !== STATE_REPO);
+  const wide = others.find((r) => r.private) ?? others[(await Promise.all(others.map((r) => canWrite(v, r.full_name)))).indexOf(true)];
+  if (wide) return `This token reaches ${wide.full_name}. Make one for ${STATE_REPO} alone.`;
+  if (!(await canWrite(v, STATE_REPO))) return `This token cannot write to ${STATE_REPO}. Set Contents to Read and write.`;
+  return "";
 }
 
 // A file of a run is a key, gh:<hash>.<ext>, until it is fetched; then an
 // object URL. Each hash is fetched once.
 const blobs = new Map(); // key -> Promise<url>
 const ready = new Map(); // key -> url
+const keyOf = new WeakMap(); // video -> key, so a comment can name its file
+const frameTime = new WeakMap(); // video -> the time of the frame it shows
 function resolve(key) {
   if (!blobs.has(key)) {
     const [, sha, ext] = key.match(/^gh:([0-9a-f]+)\.(\w+)$/) ?? [];
-    const p = gh(`git/blobs/${sha}`, RAW)
+    const p = gh(`git/blobs/${sha}`, RAW, 0)
       .then((r) => r.arrayBuffer())
       .then((b) => {
+        // Shut while it came: nothing holds it any more.
+        if (blobs.get(key) !== p) throw new Error("dropped");
         const url = URL.createObjectURL(new Blob([b], { type: MIME[ext] ?? "application/octet-stream" }));
         ready.set(key, url);
         return url;
       });
-    p.catch(() => blobs.delete(key));
+    p.catch(() => blobs.get(key) === p && blobs.delete(key));
     blobs.set(key, p);
   }
   return blobs.get(key);
 }
 
+// The media of a review go when it shuts, so the phone holds one at a time.
+function forgetMedia() {
+  for (const url of ready.values()) URL.revokeObjectURL(url);
+  ready.clear();
+  blobs.clear();
+}
+
+// A video is fetched once its card is within a screen of view, so the list
+// shows at once and the phone holds only the videos near it.
+const waiting = new Map(); // card -> [go]
+const close = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      close.unobserve(e.target);
+      for (const go of waiting.get(e.target) ?? []) go();
+      waiting.delete(e.target);
+    }
+  },
+  { rootMargin: "100% 0px" },
+);
+async function near(v) {
+  // The card is in the page after the draw that made the video.
+  await new Promise((go) => setTimeout(go, 0));
+  const card = v.closest(".card");
+  if (!card?.isConnected) return;
+  await new Promise((go) => {
+    waiting.set(card, [...(waiting.get(card) ?? []), go]);
+    close.observe(card);
+  });
+}
+
 // What video() in inbox.js calls for its src. No #t on a blob: the first
 // frame comes from a seek once the size is known, unless the player seeked.
 function source(v, src, at) {
+  keyOf.set(v, src);
+  // The time of the frame on screen: currentTime runs ahead of it.
+  const onFrame = (_, f) => {
+    frameTime.set(v, f.mediaTime);
+    v.requestVideoFrameCallback(onFrame);
+  };
+  v.requestVideoFrameCallback?.(onFrame);
   const set = (url) => {
     if (at > 0) v.addEventListener("loadedmetadata", () => v.currentTime < 0.01 && (v.currentTime = at), { once: true });
     v.src = url;
   };
   if (!src.startsWith("gh:")) set(`${src}#t=${at.toFixed(2)}`);
   else if (ready.has(src)) set(ready.get(src));
-  else resolve(src).then(set, () => v.setAttribute("data-failed", ""));
+  else
+    near(v)
+      .then(() => resolve(src))
+      .then(set, () => v.setAttribute("data-failed", ""));
 }
 
 // Titles as the site shows them, from the registry on main.
@@ -874,6 +1559,7 @@ async function readBranch(name, sha) {
     if (f.fill !== undefined && (typeof f.fill?.name !== "string" || !Array.isArray(f.fill?.rows) || typeof f.fill?.trace !== "string")) bad.push("fill");
     if (bad.length) return { problem: { where: f.branch ?? name, message: `review.json has no good ${bad.join(", ")}.` } };
     const missing = [];
+    const paths = {}; // key -> the file in the branch
     const key = (rel) => {
       const clean = String(rel).replace(/^\.\//, "");
       const t = clean.split("/").includes("..") ? null : files.get(clean);
@@ -881,12 +1567,15 @@ async function readBranch(name, sha) {
         missing.push(rel);
         return "";
       }
-      return `gh:${t.sha}.${clean.split(".").pop().toLowerCase()}`;
+      const k = `gh:${t.sha}.${clean.split(".").pop().toLowerCase()}`;
+      paths[k] ??= clean;
+      return k;
     };
     const keys = (m = {}) => Object.fromEntries(SHELL_FORMATS.filter((r) => m[r]).map((r) => [r, key(m[r])]));
     const a = f.assets;
     const run = {
       slug: name.slice(PREFIX.length),
+      paths,
       template: f.template,
       title: (await loadTitles())[f.template] ?? f.template.replace(/-/g, " "),
       branch: f.branch,
@@ -920,17 +1609,6 @@ async function readBranch(name, sha) {
     // A fill review: the trace rows are in review.json; its file is checked, not fetched.
     if (f.fill) run.fill = { ...f.fill, trace: key(f.fill.trace) };
     if (missing.length) return { problem: { where: f.branch, message: `missing ${missing.join(", ")}` } };
-    // What the card shows first comes before it is drawn: the first format
-    // and, for gate one without beats, candidate 1 or else the sheet. Stills
-    // are images, so they come as URLs; clips come when they are asked for.
-    const late = run.stage === "ready" || run.stage === "approved";
-    const audition = run.stage === "auditioning";
-    const tried = run.beats?.items.some((b) => b.vignettes?.length);
-    const cut = audition && !tried && !run.candidates && run.sheet?.src;
-    const first = [audition && !tried && run.candidates?.[0].src, cut, formats[0]?.reference, late && formats[0]?.ours].filter(Boolean);
-    await Promise.all(first.map(resolve));
-    if (cut) run.sheet.src = await resolve(cut);
-    if (audition && !tried) await Promise.all((run.candidates ?? []).filter((c) => c.still).map(async (c) => (c.src = await resolve(c.src))));
     return { run };
   } catch (e) {
     if (e.status === 401 || e.spent) throw e;
@@ -938,46 +1616,90 @@ async function readBranch(name, sha) {
   }
 }
 
-// Every branch review/*, read again only when it moved.
-const branches = new Map(); // ref -> { sha, item }
+// Stills are images, so they come as URLs before the card is drawn: the sheet
+// or the stills of a gate one without beats. Only when the review opens, and
+// on a copy, so the run in the list keeps its keys.
+async function withStills(run) {
+  if (run.stage !== "auditioning" || run.beats?.items.some((b) => b.vignettes?.length)) return run;
+  const out = { ...run };
+  if (!run.candidates && run.sheet?.src) out.sheet = { ...run.sheet, src: await resolve(run.sheet.src) };
+  if (run.candidates) out.candidates = await Promise.all(run.candidates.map(async (c) => (c.still ? { ...c, src: await resolve(c.src) } : c)));
+  return out;
+}
+
+// The address.
+function here() {
+  const [head, ...rest] = location.hash.replace(/^#\/?/, "").split("/");
+  if (head === "r" && rest.some(Boolean)) {
+    let branch = rest.join("/").replace(/\/+$/, "");
+    try {
+      branch = decodeURIComponent(branch);
+    } catch {}
+    return { view: "open", branch: branch.startsWith(PREFIX) ? branch : PREFIX + branch };
+  }
+  if (head === "tokens") return { view: "gate" };
+  return { view: "list", archived: head === "archived" };
+}
+addEventListener("beforeunload", (e) => unsaved() && e.preventDefault());
+const linkTo = (branch) => `#/r/${branch.split("/").map(encodeURIComponent).join("/")}`;
+
+// Every branch review/*, read again only when it moved. A review opened from
+// its link reads that branch alone; the rest come when the list shows.
+const branches = new Map(); // branch -> { sha, item }
+let refs = null; // branch -> sha, null until GitHub answered
 let busy = false;
+let again = false;
 async function shellLoad() {
-  if (!token.get()) return ask();
-  if (busy) return;
+  if (!token.get()) return draw();
+  if (busy) {
+    again = true;
+    return;
+  }
   busy = true;
   try {
-    const refs = await (await gh(`git/matching-refs/heads/${PREFIX}`)).json();
-    const live = new Set(refs.map((r) => r.ref));
-    await Promise.all(
-      refs.map(async (r) => {
-        if (branches.get(r.ref)?.sha === r.object.sha) return;
-        const item = await readBranch(r.ref.slice("refs/heads/".length), r.object.sha);
-        branches.set(r.ref, { sha: r.object.sha, item });
+    if (!token.checked) {
+      const bad = await refusal("read", token.get());
+      if (bad) {
+        token.clear();
+        return ask("read", bad);
+      }
+      token.set(token.get());
+    }
+    if (!refs) say("Reading the reviews.");
+    const got = await (await gh(`git/matching-refs/heads/${PREFIX}`)).json();
+    refs = new Map(got.map((r) => [r.ref.slice("refs/heads/".length), r.object.sha]));
+    for (const b of branches.keys()) if (!refs.has(b)) branches.delete(b);
+    const at = here();
+    const want = [...refs].filter(([b, sha]) => (at.view !== "open" || b === at.branch) && branches.get(b)?.sha !== sha);
+    if (want.length > 1) say(`Reading ${want.length} reviews.`);
+    await Promise.all([
+      stateLoad(),
+      ...want.map(async ([b, sha]) => {
+        const item = await readBranch(b, sha);
+        branches.set(b, { sha, item: { ...item, branch: b } });
       }),
-    );
-    for (const k of [...branches.keys()]) if (!live.has(k)) branches.delete(k);
-    const items = [...branches.values()].map((b) => b.item);
-    gate.hidden = true;
+    ]);
     say("");
-    render({
-      runs: items.filter((i) => i.run).map((i) => i.run).sort((x, y) => Date.parse(y.updated) - Date.parse(x.updated)),
-      problems: items.filter((i) => i.problem).map((i) => i.problem),
-    });
+    draw();
   } catch (e) {
     if (e.status === 401) {
       token.clear();
-      ask(`${e.message}: the token was refused.`);
+      ask("read", `${e.message}: the token was refused.`);
     } else if (e.spent) {
       say(`${e.message}: the rate limit is spent. Try again in an hour.`);
     } else if (e.status === 404 || e.status === 403) {
       // Keep the token, so a token fixed on GitHub works on reload, and show
       // the field for a new one.
-      ask(await why(e));
-    } else if (!cards.size) {
-      say(e.message || "No network.");
+      ask("read", await why(e));
+    } else if (!refs || !branches.size) {
+      say(e.name === "TimeoutError" ? "GitHub did not answer." : e.message || "No network.");
     }
   } finally {
     busy = false;
+    if (again) {
+      again = false;
+      shellLoad();
+    }
   }
 }
 
@@ -997,43 +1719,943 @@ function say(text) {
   status.hidden = !text;
 }
 
-// The field for a token, with what went wrong. The cards go: they are the
-// repo's, and the token no longer reads them.
-function ask(text = "") {
-  for (const c of cards.values()) drop(c.el);
-  cards.clear();
+// One line at the foot of the page, with a way back when there is one.
+let toastEnd = 0;
+function tell(text, undo) {
+  clearTimeout(toastEnd);
+  toast.replaceChildren(h("span", {}, text), undo ? h("button", { type: "button", class: "quiet", onclick: () => ((toast.hidden = true), undo()) }, "Undo") : "");
+  toast.hidden = false;
+  toastEnd = setTimeout(() => (toast.hidden = true), undo ? 8000 : 5000);
+}
+
+// One line of what a review is.
+function kindOf(run) {
+  if (run.fill) return "Fill";
+  if (run.stage === "ready" || run.stage === "approved") return "Gate two";
+  if (run.stage !== "auditioning") return "In progress";
+  return run.beats?.items.some((b) => b.vignettes?.length) ? "Gate one" : "Contact sheet";
+}
+
+// Read is per device: the post of each branch last opened here. A new post
+// makes it unread again. Answered is in review-state, or the post says it.
+const READ = "adscn-review-read";
+function readPosts() {
+  try {
+    return JSON.parse(store.get(READ) || "{}");
+  } catch {
+    return {};
+  }
+}
+function markRead(branch, updated) {
+  const all = readPosts();
+  if (all[branch] === updated) return;
+  store.set(READ, JSON.stringify({ ...all, [branch]: updated }));
+}
+const isAnswered = (run, branch) => run.stage === "approved" || marked(branch, "answered", run.updated);
+
+function rowOf({ run, problem, branch }, read) {
+  if (problem) return { branch, project: branch.slice(PREFIX.length), id: problem.where, kind: "Invalid", state: "Unread", updated: "", archived: marked(branch, "archived", ""), deleted: marked(branch, "deleted", "") };
+  return {
+    branch,
+    project: run.fill ? run.fill.name : run.title,
+    id: run.template,
+    kind: kindOf(run),
+    state: isAnswered(run, branch) ? "Answered" : read[branch] === run.updated ? "Read" : "Unread",
+    updated: run.updated,
+    comments: commentCount(branch),
+    archived: marked(branch, "archived", run.updated),
+    deleted: marked(branch, "deleted", run.updated),
+  };
+}
+
+const ICONS = {
+  archive: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12v3H2zM3 6.5v6h10v-6M6.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  delete: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.5 9h6l.5-9M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+const iconButton = (icon, label, onclick) => {
+  const b = h("button", { type: "button", class: "icon", "aria-label": label, title: label, onclick });
+  b.innerHTML = ICONS[icon];
+  return b;
+};
+
+// The list: one line a review, newest first, drawn again only when it changed.
+let listed = "";
+function drawList(archived) {
+  const read = readPosts();
+  const all = [...branches.values()].map((b) => rowOf(b.item, read)).filter((r) => !r.deleted);
+  all.sort((x, y) => (Date.parse(y.updated) || Infinity) - (Date.parse(x.updated) || Infinity) || 0);
+  const rows = all.filter((r) => !!r.archived === archived);
+  const unread = all.filter((r) => !r.archived && r.state === "Unread").length;
+  document.title = unread ? `(${unread}) Review` : "Review";
+  const json = JSON.stringify([archived, unread, rows]);
+  if (json === listed) return;
+  listed = json;
+  byId("tab-inbox").replaceChildren("Inbox", unread ? h("span", { class: "count" }, String(unread)) : "");
+  byId("tab-inbox").setAttribute("aria-current", archived ? "false" : "page");
+  byId("tab-archived").setAttribute("aria-current", archived ? "page" : "false");
+  list.replaceChildren(
+    ...rows.map((r) =>
+      h(
+        "li",
+        { class: "row", "data-state": r.state.toLowerCase() },
+        h(
+          "a",
+          { class: "row-open", href: linkTo(r.branch) },
+          h("span", { class: "row-project" }, r.project),
+          h("span", { class: "row-id" }, r.id),
+          h("span", { class: "row-kind" }, r.kind),
+          h("span", { class: "row-comments" }, r.comments ? `${r.comments} comment${r.comments > 1 ? "s" : ""}` : ""),
+          h("span", { class: "row-state" }, r.state),
+          r.updated ? h("time", { class: "row-date", datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated)) : h("span", { class: "row-date" }),
+        ),
+        h(
+          "span",
+          { class: "row-do" },
+          iconButton("archive", r.archived ? "Move to inbox" : "Archive", () => setMark(r.branch, "archived", !r.archived)),
+          iconButton("delete", "Delete", () => setMark(r.branch, "deleted", true)),
+        ),
+      ),
+    ),
+  );
+  empty.textContent = archived ? "Nothing archived." : "Nothing in the inbox.";
+  empty.hidden = rows.length > 0 || !refs;
+}
+
+// One review, full screen: back, what can be done with it, the card as in the
+// inbox page, its comments and its notes.
+let opened = null; // { branch, json, card, thread }
+function shut() {
+  if (!opened) return;
+  stopComment();
+  if (opened.card) drop(opened.card);
+  openView.replaceChildren();
+  opened = null;
+  forgetMedia();
+}
+
+const back = () => {
+  const a = h("a", { class: "back", href: "#/", onclick: (e) => unsaved() && !confirm("Leave without saving the comment?") && e.preventDefault() });
+  a.innerHTML = ICON.back;
+  a.append("Inbox");
+  return a;
+};
+
+// A link to a review that is not there: a plain page, not an error.
+function notHere(branch, deleted) {
+  shut();
+  opened = { branch, json: deleted ? "deleted" : "missing" };
+  document.title = "Not found · Review";
+  openView.replaceChildren(
+    h("div", { class: "bar" }, back()),
+    h(
+      "div",
+      { class: "lost" },
+      h("h1", { class: "name" }, deleted ? "This review was deleted" : "This review is not here"),
+      h("p", { class: "branch" }, h("code", {}, branch)),
+      h("p", {}, deleted ? "It is marked as deleted. Its files are still in adscn." : "The branch is not in adscn. It goes when a review ships or is taken down."),
+      deleted ? h("button", { type: "button", class: "quiet", onclick: () => setMark(branch, "deleted", false) }, "Restore") : null,
+    ),
+  );
+}
+
+async function drawOpen(branch) {
+  if (!refs || (refs.has(branch) && !branches.has(branch))) {
+    if (opened?.branch !== branch) {
+      shut();
+      openView.replaceChildren(h("div", { class: "bar" }, back()));
+      say(`Reading ${branch}.`);
+    }
+    return;
+  }
+  const item = branches.get(branch)?.item;
+  const updated = item?.run?.updated ?? "";
+  const deleted = !!item && !!marked(branch, "deleted", updated);
+  if (!item || deleted) {
+    if (opened?.branch !== branch || opened.json !== (deleted ? "deleted" : "missing")) notHere(branch, deleted);
+    return;
+  }
+  const json = JSON.stringify(item);
+  if (opened?.branch === branch && (opened.json === json || composing())) {
+    // Without a card its stills are still on their way.
+    if (opened.card) drawAround(item);
+    return;
+  }
+  shut();
+  const mine = (opened = { branch, json, item });
+  openView.replaceChildren(h("div", { class: "bar" }, back()));
+  let card;
+  if (item.problem) card = problemCard(item.problem);
+  else {
+    let run = item.run;
+    try {
+      run = await withStills(run);
+    } catch {
+      say("The stills did not load. Open the review again.");
+    }
+    if (opened !== mine) return;
+    card = runCard(run);
+    for (const d of card.querySelectorAll("details")) d.open = true;
+    card.querySelector(".branch")?.prepend(h("span", { class: "chip" }, kindOf(run)));
+    markRead(branch, updated);
+  }
+  mine.card = card;
+  mine.acts = h("div", { class: "acts" });
+  mine.thread = h("section", { class: "thread", "aria-label": "Comments" });
+  openView.replaceChildren(
+    h("div", { class: "bar" }, back(), mine.acts),
+    h("div", { class: "sheet" }, card, item.run ? mine.thread : null, item.run ? notes(item.run) : null),
+  );
+  scrollTo(0, 0);
+  drawAround(item);
+}
+
+// What changes round an open review without making its videos again.
+function drawAround(item) {
+  const { branch, run } = item;
+  document.title = `${run ? (run.fill ? `${run.fill.name} in ${run.title}` : run.title) : branch} · Review`;
+  const posted = run?.updated ?? "";
+  const archived = marked(branch, "archived", posted);
+  const said = run && marked(branch, "answered", posted);
+  const json = JSON.stringify([archived, said]);
+  if (opened.around !== json) {
+    opened.around = json;
+    const away = (field, on) => async () => {
+      if (await setMark(branch, field, on)) location.hash = "#/";
+    };
+    opened.acts.replaceChildren(
+      ...[
+        run && run.stage !== "approved" ? h("button", { type: "button", class: "quiet", "aria-pressed": String(!!said), onclick: () => setMark(branch, "answered", !said) }, said ? "Answered" : "Mark answered") : null,
+        h("button", { type: "button", class: "quiet", onclick: archived ? () => setMark(branch, "archived", false) : away("archived", true) }, archived ? "Move to inbox" : "Archive"),
+        h("button", { type: "button", class: "quiet", onclick: away("deleted", true) }, "Delete"),
+      ].filter(Boolean),
+    );
+  }
+  if (run) drawThread(opened, run);
+}
+
+// The words of the review: what the run wrote about each candidate.
+function notes(run) {
+  const rows = (run.beats?.items ?? []).flatMap((b) => (b.vignettes ?? []).filter((v) => v.note).map((v) => ({ b, v })));
+  if (!rows.length) return null;
+  return h(
+    "details",
+    { class: "trace notes", open: "" },
+    h("summary", {}, "Notes"),
+    h(
+      "ol",
+      { class: "tr-list" },
+      ...rows.map(({ b, v }) =>
+        h("li", { class: "tr" }, h("span", { class: "tr-slot" }, b.id), h("span", { class: "tr-value" }, v.name, v.verdict ? h("span", { class: "verdict" }, v.verdict) : null), h("span", { class: "tr-words" }, v.note)),
+      ),
+    ),
+  );
+}
+
+// The two token fields. Each says what it holds and why it was refused.
+function ask(which, text) {
+  byId(`${which}-says`).textContent = text;
+  say("");
+  draw();
+}
+function drawGate() {
+  document.title = "Tokens · Review";
+  for (const [which, t] of [["read", token], ["state", stateToken]]) {
+    byId(`${which}-held`).textContent = t.get() ? "Connected" : "Not connected";
+    byId(`${which}-field`).placeholder = t.get() ? "Paste a new one to replace it" : "github_pat_";
+  }
+}
+async function accept(which) {
+  const field = byId(`${which}-field`);
+  const says = byId(`${which}-says`);
+  const v = field.value.trim();
+  if (!v || field.disabled) return;
+  field.disabled = true;
+  says.textContent = "Checking.";
+  let bad;
+  try {
+    bad = await refusal(which, v);
+  } catch (e) {
+    bad = e.status === 401 ? "GitHub refused this token." : `The token could not be checked, so it is not kept. ${e.status ? e.message : "No answer from GitHub"}.`;
+  }
+  field.disabled = false;
+  field.value = "";
+  says.textContent = bad;
+  if (bad) return;
+  (which === "read" ? token : stateToken).set(v);
+  field.blur();
+  if (which === "read") {
+    refs = null;
+    branches.clear();
+  } else forgetState();
+  if (cameFrom !== null) location.hash = cameFrom;
+  cameFrom = null;
+  draw();
+  shellLoad();
+}
+// Something that needs the second token, without it: the fields, and back to
+// where it was asked for once the token is in.
+let cameFrom = null;
+function connect(what) {
+  cameFrom = location.hash || "#/";
+  byId("state-says").textContent = `${what} is kept in ${STATE_REPO}. Paste its token to use it.`;
+  location.hash = "#/tokens";
+  setTimeout(() => byId("state-field").focus(), 50);
+}
+for (const which of ["read", "state"]) {
+  byId(`${which}-form`).addEventListener("submit", (e) => {
+    e.preventDefault();
+    accept(which);
+  });
+  // A pasted token is taken at once, no button.
+  byId(`${which}-field`).addEventListener("paste", () => setTimeout(() => accept(which), 0));
+}
+byId("clear").addEventListener("click", () => {
+  forgetTokens();
+  store.clear(READ);
+  refs = null;
   branches.clear();
-  empty.hidden = true;
-  say(text);
-  if (gate.hidden) {
-    gate.hidden = false;
-    field.value = "";
+  forgetState();
+  shut();
+  listed = "";
+  list.replaceChildren();
+  for (const w of ["read", "state"]) byId(`${w}-says`).textContent = "";
+  say("");
+  draw();
+  tell("Both tokens are gone from this device.");
+});
+
+// Shows what the address says. The list keeps its place while a review is open.
+let shown = "";
+let listTop = 0;
+function draw() {
+  const at = here();
+  const view = !token.get() || at.view === "gate" ? "gate" : at.view;
+  if (shown === "list" && view !== "list") listTop = lastTop;
+  inboxView.hidden = view !== "list";
+  openView.hidden = view !== "open";
+  gate.hidden = view !== "gate";
+  document.body.dataset.view = view;
+  byId("clear").hidden = view === "open" || !(token.get() || stateToken.get());
+  if (view !== "open") shut();
+  if (view === "gate") drawGate();
+  else if (view === "open") drawOpen(at.branch);
+  else drawList(at.archived);
+  if (view === "list" && shown !== "list") scrollTo(0, listTop);
+  shown = view;
+}
+let lastTop = 0;
+addEventListener("scroll", () => shown === "list" && !inboxView.hidden && (lastTop = scrollY), { passive: true });
+addEventListener("hashchange", () => {
+  if (here().view === "open") say("");
+  draw();
+  if (token.get()) shellLoad();
+});
+
+// The second half of the phone page: what it writes. All of it goes to the
+// private repo thomasp2025/review-state, with a token that can write there and
+// nowhere else, one commit a file, through the Contents API:
+//
+//   state.json                       archived, deleted and answered, per branch
+//   comments/<branch>/<id>.json      one comment
+//   comments/<branch>/<id>.png       the pixels in its box
+//   comments/<branch>/<id>.webm      its voice note, if it has one
+//
+// The shapes are in the readme of review-shell, for the sessions that read
+// them. The json goes last, so a comment never names a file that is not there.
+
+const FPS = 30; // every mp4 of a review is made at 30 (scripts/lib/review-post.ts)
+const VOICE_WARN = 60; // seconds: a note should be shorter
+const VOICE_STOP = 120; // and one left running stops here
+const COMMENTS = "comments/";
+
+// review-state as last read. One tree has the state file and every comment.
+let marks = {}; // branch -> { archived, deleted, answered }, times or null
+let stateSha = "";
+let stateFiles = new Map(); // path -> blob sha
+let stateWhy = ""; // why it could not be read, or ""
+let hush = 0; // no reads until then: GitHub may still give the tree before a write
+let writes = 0;
+function forgetState() {
+  marks = {};
+  stateSha = "";
+  stateFiles = new Map();
+  stateWhy = "";
+  hush = 0;
+}
+const st = (path, o) => call(stateToken.get(), `repos/${STATE_REPO}/${path}`, o);
+
+async function stateLoad() {
+  if (!stateToken.get() || writes || Date.now() < hush) return;
+  try {
+    if (!stateToken.checked) {
+      const bad = await refusal("state", stateToken.get());
+      if (bad) {
+        stateToken.clear();
+        byId("state-says").textContent = bad;
+        return;
+      }
+      stateToken.set(stateToken.get());
+    }
+    const { tree } = await (await st("git/trees/main?recursive=1")).json();
+    const files = new Map(tree.filter((t) => t.type === "blob").map((t) => [t.path, t.sha]));
+    const sha = files.get("state.json") ?? "";
+    let next = marks;
+    if (sha !== stateSha) next = sha ? readMarks(await (await st(`git/blobs/${sha}`, { accept: RAW })).text()) : {};
+    if (writes) return; // written meanwhile: what is shown is newer
+    marks = next;
+    stateSha = sha;
+    stateFiles = files;
+    stateWhy = "";
+  } catch (e) {
+    if (e.status === 401) {
+      stateToken.clear();
+      forgetState();
+      byId("state-says").textContent = "GitHub refused this token.";
+    } else stateWhy = e.status === 404 || e.status === 403 ? `The token cannot read ${STATE_REPO}.` : `${STATE_REPO} did not load.`;
+  }
+}
+function readMarks(text) {
+  const s = JSON.parse(text);
+  if (!s || typeof s.branches !== "object" || !s.branches || Array.isArray(s.branches)) throw new Error("state.json has no branches.");
+  return s.branches;
+}
+
+// A mark is the time it was made, and stands until the branch gets a newer
+// post: as with mail, a new message brings an archived thread back.
+function marked(branch, field, updated) {
+  const at = marks[branch]?.[field];
+  return !!at && !(Date.parse(at) < Date.parse(updated));
+}
+
+// base64 of text or of a blob, as the Contents API takes it.
+async function base64(what) {
+  const url = await new Promise((done, fail) => {
+    const r = new FileReader();
+    r.onload = () => done(r.result);
+    r.onerror = () => fail(r.error);
+    r.readAsDataURL(what instanceof Blob ? what : new Blob([what]));
+  });
+  return url.slice(url.indexOf(",") + 1);
+}
+const fileAt = (path) => `contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+const pause = (ms) => new Promise((go) => setTimeout(go, ms));
+
+// One write at a time: two commits at once to one branch refuse each other.
+let line = Promise.resolve();
+function inLine(job) {
+  writes++;
+  const p = line.then(job);
+  line = p.catch(() => {}).then(() => {
+    writes--;
+    hush = Date.now() + 5000;
+  });
+  return p;
+}
+
+// Changes state.json on top of what is there now, so a change from another
+// device stays. Refused when it moved in between: read again, up to 4 times.
+async function saveMark(branch, field, value) {
+  for (let i = 0; ; i++) {
+    let sha;
+    let now = {};
+    try {
+      const f = await (await st("contents/state.json")).json();
+      sha = f.sha;
+      now = readMarks(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\s/g, "")), (c) => c.charCodeAt(0))));
+    } catch (e) {
+      if (e.status !== 404) throw e;
+    }
+    const next = { ...now, [branch]: { archived: null, deleted: null, answered: null, ...now[branch], [field]: value } };
+    try {
+      const body = { message: `${value ? "Mark" : "Unmark"} ${branch} ${field}`, content: await base64(`${JSON.stringify({ version: 1, branches: next }, null, 2)}\n`), ...(sha ? { sha } : {}) };
+      const r = await (await st("contents/state.json", { method: "PUT", body })).json();
+      stateSha = r.content.sha;
+      return next;
+    } catch (e) {
+      if (!(e.status === 409 || e.status === 422) || i >= 3) throw e;
+      await pause(400 * (i + 1));
+    }
   }
 }
 
-function accept(v) {
-  v = v.trim();
-  if (!v) return;
-  token.set(v);
-  gate.hidden = true;
-  field.value = "";
-  field.blur();
-  say("");
-  load();
+// Archive, delete or answered, on or off. Shown at once and saved behind it;
+// put back if the save fails. True when it was taken.
+const DONE = { archived: ["Archived.", "Back in the inbox."], deleted: ["Deleted.", "Restored."], answered: ["Marked answered.", "Not answered."] };
+function setMark(branch, field, on, quiet = false) {
+  if (!stateToken.get()) {
+    connect({ archived: "Archive", deleted: "Delete", answered: "Answered" }[field]);
+    return false;
+  }
+  const before = marks[branch];
+  const value = on ? new Date().toISOString() : null;
+  marks = { ...marks, [branch]: { ...before, [field]: value } };
+  draw();
+  if (!quiet) tell(DONE[field][on ? 0 : 1], field !== "answered" ? () => setMark(branch, field, !on, true) : null);
+  inLine(() => saveMark(branch, field, value)).catch((e) => {
+    marks = { ...marks, [branch]: { ...marks[branch], [field]: before?.[field] ?? null } };
+    draw();
+    tell(`Not saved: ${e.status === 403 || e.status === 404 ? `the token cannot write to ${STATE_REPO}` : e.message}.`);
+  });
+  return true;
 }
-gate.addEventListener("submit", (e) => {
-  e.preventDefault();
-  accept(field.value);
-});
-// A pasted token is taken at once, no button.
-field.addEventListener("input", () => {
-  if (/^(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}$/.test(field.value.trim())) accept(field.value);
-});
+
+// The comments of one branch, by path. A branch can be the start of another
+// (review/fill/...), so only files right in its folder count.
+function commentPaths(branch) {
+  const dir = `${COMMENTS}${branch}/`;
+  return [...stateFiles.keys()].filter((p) => p.startsWith(dir) && p.endsWith(".json") && !p.slice(dir.length).includes("/"));
+}
+const commentCount = (branch) => commentPaths(branch).length;
+
+// Files of review-state, by hash, fetched once.
+const kept = new Map(); // sha -> Promise
+function fromState(sha, read) {
+  if (!kept.has(sha)) {
+    const p = st(`git/blobs/${sha}`, { accept: RAW, wait: 0 }).then(read);
+    p.catch(() => kept.delete(sha));
+    kept.set(sha, p);
+  }
+  return kept.get(sha);
+}
+const stateUrl = (path) => {
+  const sha = stateFiles.get(path);
+  if (!sha) return Promise.reject(new Error("missing"));
+  return fromState(sha, async (r) => URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: MIME[path.split(".").pop()] ?? "" })));
+};
+
+const clockOf = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
+
+// The thread of the open review: what can be said, what is being said, and
+// what was. Only what changed is drawn again, so a voice note keeps playing.
+async function drawThread(o, run) {
+  const { thread, branch } = o;
+  const paths = commentPaths(branch).sort();
+  const json = JSON.stringify([!!stateToken.get(), stateWhy, paths]);
+  if (o.said === json) return;
+  o.said = json;
+  o.compose ??= h("div", { class: "compose" });
+  const control = o.card.querySelector(".player")?.control;
+  const add = control ? h("button", { type: "button", class: "quiet add", onclick: () => startComment(o, run, control) }) : null;
+  if (add) labelMark(add);
+  const head = h("div", { class: "thread-head" }, h("h2", {}, "Comments"), add);
+  if (!stateToken.get()) {
+    thread.replaceChildren(head, h("p", { class: "hint" }, `Comments are kept in ${STATE_REPO}, which is not connected.`), h("button", { type: "button", class: "quiet", onclick: () => connect("Comments") }, "Connect"));
+    return;
+  }
+  const items = await Promise.all(
+    paths.map((p) =>
+      fromState(stateFiles.get(p), (r) => r.json()).then(
+        (c) => ({ p, c }),
+        () => ({ p, c: null }),
+      ),
+    ),
+  );
+  if (opened !== o || o.said !== json) return;
+  // One that did not load is tried again on the next read.
+  if (items.some((x) => !x.c)) o.said = "";
+  const good = items.filter((x) => x.c?.timestamp).sort((x, y) => Date.parse(x.c.timestamp) - Date.parse(y.c.timestamp));
+  o.lines ??= new Map();
+  for (const { p, c } of good) if (!o.lines.has(p)) o.lines.set(p, commentLine(o, run, control, p, c));
+  thread.replaceChildren(
+    head,
+    o.compose,
+    stateWhy ? h("p", { class: "hint" }, stateWhy) : "",
+    good.length ? h("ol", { class: "said" }, ...good.map((x) => o.lines.get(x.p))) : h("p", { class: "hint" }, control ? "None yet. Press Comment, then drag a box on the render." : "None yet."),
+  );
+}
+
+// One comment: the pixels, the words, the voice. A tap on it goes there.
+function commentLine(o, run, control, p, c) {
+  const dir = p.slice(0, p.lastIndexOf("/") + 1);
+  const key = Object.keys(run.paths ?? {}).find((k) => run.paths[k] === c.video);
+  const pic = h("img", { alt: "" });
+  if (c.files?.capture) stateUrl(dir + c.files.capture).then((u) => (pic.src = u), () => {});
+  const go = () => {
+    if (unsaved()) return tell("Save or discard this comment first.");
+    stopComment();
+    const t = c.timecode ? (c.timecode.frame + 0.5) / FPS : null;
+    if (!key || !(control?.go(key, t) || control?.go(ready.get(key), t))) return tell("That video is not in this post any more.");
+    control.stage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    showBox(control, key, c);
+  };
+  const older = c.post && Date.parse(c.post) < Date.parse(run.updated);
+  let voice = null;
+  if (c.files?.voice) {
+    voice = h("audio", { controls: "", preload: "metadata", "aria-label": "Voice note" });
+    stateUrl(dir + c.files.voice).then((u) => (voice.src = u), () => {});
+  }
+  return h(
+    "li",
+    { class: "line" },
+    h(
+      "button",
+      { type: "button", class: "line-go", onclick: go, "aria-label": c.timecode ? `Go to ${clockOf(c.timecode.seconds)}` : "Show it" },
+      h("span", { class: "line-pic" }, pic),
+      h(
+        "span",
+        { class: "line-words" },
+        h("span", { class: "line-at" }, c.timecode ? clockOf(c.timecode.seconds) : "Still", h("span", {}, String(c.video ?? "").split("/").pop()), older ? h("span", {}, "earlier post") : null),
+        h("span", { class: "line-text" }, c.text || (voice ? "Voice note" : "")),
+        h("time", { class: "line-when", datetime: c.timestamp, title: new Date(c.timestamp).toLocaleString() }, ago(c.timestamp)),
+      ),
+    ),
+    voice,
+  );
+}
+
+// The videos and stills on the stage, and the one under a point.
+const media = (stage) => [...stage.querySelectorAll("video, img")].filter((m) => getComputedStyle(m).visibility !== "hidden");
+function fileOf(m) {
+  if (m.tagName === "VIDEO") return keyOf.get(m);
+  for (const [k, url] of ready) if (url === m.src) return k;
+}
+const sizeOf = (m) => (m.tagName === "VIDEO" ? [m.videoWidth, m.videoHeight] : [m.naturalWidth, m.naturalHeight]);
+// Its picture covers its box on the page: where the pixels are, and how many
+// of them go to one pixel of the page.
+function fit(m) {
+  const r = m.getBoundingClientRect();
+  const [w, hh] = sizeOf(m);
+  const scale = Math.max(r.width / w, r.height / hh);
+  return { r, w, h: hh, scale, x0: r.left + (r.width - w * scale) / 2, y0: r.top + (r.height - hh * scale) / 2 };
+}
+
+// Puts a stopped video on the frame it was showing when it was pressed, so
+// the pixels, the timecode and a later look are one frame. Gives its number.
+async function settle(v) {
+  const saw = frameTime.get(v);
+  const near = saw !== undefined && Math.abs(saw - v.currentTime) < 0.5;
+  const frame = near ? Math.round(saw * FPS) : Math.floor(v.currentTime * FPS + 0.001);
+  await new Promise((done) => {
+    const late = setTimeout(done, 1500);
+    v.addEventListener("seeked", () => {
+      // The seek is done before the frame is on: wait for it to show.
+      const on = () => (clearTimeout(late), done());
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(on);
+      setTimeout(on, 250);
+    }, { once: true });
+    v.currentTime = Math.min((frame + 0.5) / FPS, v.duration || Infinity);
+  });
+  return frame;
+}
+
+// The box of a comment on its video, until the video plays or another goes on.
+function showBox(control, key, c) {
+  document.querySelector(".was")?.remove();
+  const b = c.box;
+  if (!b) return;
+  const el = h("div", { class: "was" });
+  const player = control.stage.parentElement;
+  player.append(el);
+  let placed = false;
+  const place = () => {
+    if (!el.isConnected) return;
+    const m = media(control.stage).find((x) => fileOf(x) === key);
+    if (m && sizeOf(m)[0]) {
+      if (placed && m.tagName === "VIDEO" && !m.paused) return el.remove();
+      const f = fit(m);
+      const p = player.getBoundingClientRect();
+      el.style.cssText = `left:${f.x0 + b.x * f.scale - p.left}px;top:${f.y0 + b.y * f.scale - p.top}px;width:${b.width * f.scale}px;height:${b.height * f.scale}px`;
+      placed = true;
+    } else if (placed) return el.remove();
+    requestAnimationFrame(place);
+  };
+  place();
+}
+
+// Comment mode. A cover over the stage takes the drag: the press stops the
+// video, the release cuts the box out of the frame that stands there.
+let mode = null; // { o, cover, end }
+let draft = null; // { o, id, blob, voice, ... }
+const composing = () => !!(mode || draft);
+// Words or a voice note that a wrong tap would lose.
+const unsaved = () => !!draft && !draft.saving && !!(draft.voice || draft.rec || draft.words.value.trim());
+function labelMark(b) {
+  if (!b) return;
+  b.textContent = mode ? "Cancel" : "Comment";
+  b.setAttribute("aria-pressed", String(!!mode));
+}
+function stopComment() {
+  document.querySelector(".was")?.remove();
+  mode?.end();
+  dropDraft();
+}
+function startComment(o, run, control) {
+  if (!stateToken.get()) return connect("Comments");
+  if (mode) return mode.end();
+  if (unsaved()) return tell("Save or discard this comment first.");
+  dropDraft();
+  document.querySelector(".was")?.remove();
+  const { stage } = control;
+  const player = stage.parentElement;
+  const cover = h("div", { class: "cover" });
+  const sel = h("div", { class: "sel", hidden: "" });
+  cover.append(sel);
+  const place = () => (cover.style.cssText = `left:${stage.offsetLeft}px;top:${stage.offsetTop}px;width:${stage.offsetWidth}px;height:${stage.offsetHeight}px`);
+  const sized = new ResizeObserver(place);
+  sized.observe(stage);
+  place();
+  player.append(cover);
+  o.compose.replaceChildren(h("p", { class: "hint" }, "Drag a box on the render. It stops where you press."));
+  const onKey = (e) => e.key === "Escape" && mode?.end();
+  addEventListener("keydown", onKey);
+  mode = {
+    o,
+    end() {
+      mode = null;
+      sized.disconnect();
+      removeEventListener("keydown", onKey);
+      cover.remove();
+      labelMark(o.thread.querySelector(".add"));
+      if (!draft) o.compose.replaceChildren();
+    },
+  };
+  labelMark(o.thread.querySelector(".add"));
+  stage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+  let from = null; // { m, x, y, f }
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+  cover.addEventListener("pointerdown", (e) => {
+    if (from || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const m = media(stage).find((x) => {
+      const r = x.getBoundingClientRect();
+      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (!m) return;
+    if (m.tagName === "VIDEO" ? m.readyState < 2 : !m.naturalWidth) return tell("The video is still loading.");
+    e.preventDefault();
+    control.pause();
+    from = { m, x: e.clientX, y: e.clientY, id: e.pointerId, frame: m.tagName === "VIDEO" ? settle(m) : null };
+    cover.setPointerCapture(e.pointerId);
+  });
+  const boxTo = (e) => {
+    const r = from.m.getBoundingClientRect();
+    const x = clamp(e.clientX, r.left, r.right);
+    const y = clamp(e.clientY, r.top, r.bottom);
+    return { left: Math.min(x, from.x), top: Math.min(y, from.y), width: Math.abs(x - from.x), height: Math.abs(y - from.y) };
+  };
+  cover.addEventListener("pointermove", (e) => {
+    if (!from || e.pointerId !== from.id) return;
+    const b = boxTo(e);
+    const c = cover.getBoundingClientRect();
+    sel.hidden = false;
+    sel.style.cssText = `left:${b.left - c.left}px;top:${b.top - c.top}px;width:${b.width}px;height:${b.height}px`;
+  });
+  cover.addEventListener("pointercancel", () => {
+    from = null;
+    sel.hidden = true;
+  });
+  cover.addEventListener("pointerup", async (e) => {
+    if (!from || e.pointerId !== from.id) return;
+    const { m, frame: settled } = from;
+    const b = boxTo(e);
+    from = null;
+    if (b.width < 6 || b.height < 6) {
+      sel.hidden = true;
+      return;
+    }
+    const f = fit(m);
+    const x = clamp(Math.floor((b.left - f.x0) / f.scale), 0, f.w - 1);
+    const y = clamp(Math.floor((b.top - f.y0) / f.scale), 0, f.h - 1);
+    const width = clamp(Math.round(b.width / f.scale), 1, f.w - x);
+    const height = clamp(Math.round(b.height / f.scale), 1, f.h - y);
+    const frame = await settled;
+    if (!mode || opened !== o) return;
+    const canvas = h("canvas", { width: String(width), height: String(height) });
+    canvas.getContext("2d").drawImage(m, x, y, width, height, 0, 0, width, height);
+    const key = fileOf(m);
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/png"));
+    if (!mode || opened !== o) return;
+    if (!blob || !key) return tell("The capture did not work. Drag again.");
+    const box = { x, y, width, height, videoWidth: f.w, videoHeight: f.h };
+    const timecode = frame === null ? null : { seconds: Math.round((frame / FPS) * 1000) / 1000, frame };
+    write(o, run, { blob, box, timecode, video: run.paths[key] });
+    mode.end();
+    showBox(control, key, { box });
+  });
+}
+
+// The comment being written: the capture, the words, the voice.
+function write(o, run, d) {
+  const now = new Date();
+  const id = `${now.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}-${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`;
+  const url = URL.createObjectURL(d.blob);
+  const words = h("textarea", { rows: "3", placeholder: "What should change", "aria-label": "Comment" });
+  const voiceRow = h("div", { class: "voice" });
+  const says = h("p", { class: "hint", role: "status" });
+  const save = h("button", { type: "button", class: "solid", onclick: () => saveComment(o, run) }, "Save");
+  const discard = h("button", { type: "button", class: "quiet", onclick: () => stopComment() }, "Discard");
+  draft = { ...d, o, id, url, words, voiceRow, says, save, discard, voice: null, rec: null, done: new Set() };
+  o.compose.replaceChildren(
+    h("div", { class: "draft" }, h("span", { class: "line-pic" }, h("img", { src: url, alt: "The capture" })), h("span", { class: "line-at" }, d.timecode ? clockOf(d.timecode.seconds) : "Still", h("span", {}, d.video.split("/").pop()))),
+    words,
+    voiceRow,
+    says,
+    h("div", { class: "acts" }, save, discard),
+  );
+  drawVoice();
+  words.focus({ preventScroll: true });
+  o.compose.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function dropDraft() {
+  if (!draft) return;
+  const d = draft;
+  draft = null;
+  d.rec?.stop(true);
+  URL.revokeObjectURL(d.url);
+  if (d.voice) URL.revokeObjectURL(d.voice.url);
+  d.o.compose.replaceChildren();
+}
+
+// The voice note: webm where the browser records it, else the mp4 audio that
+// an older Safari makes.
+const VOICE = [
+  ["audio/webm;codecs=opus", "webm"],
+  ["audio/webm", "webm"],
+  ["audio/mp4", "m4a"],
+];
+function drawVoice(note = "") {
+  const d = draft;
+  if (!d) return;
+  if (d.voice) {
+    d.voiceRow.replaceChildren(
+      h("audio", { controls: "", src: d.voice.url, "aria-label": "Your voice note" }),
+      h("button", { type: "button", class: "quiet", onclick: () => (URL.revokeObjectURL(d.voice.url), (d.voice = null), drawVoice()) }, "Remove"),
+    );
+  } else if (d.rec) {
+    d.time = h("span", { class: "voice-time" }, "0:00");
+    d.voiceRow.replaceChildren(h("button", { type: "button", class: "quiet rec", onclick: () => d.rec.stop() }, "Stop"), d.time);
+  } else {
+    d.voiceRow.replaceChildren(h("button", { type: "button", class: "quiet", onclick: record }, "Record voice"));
+  }
+  d.says.textContent = note;
+  d.save.disabled = !!d.rec;
+}
+async function record() {
+  const d = draft;
+  if (!d || d.rec || d.asking) return;
+  const type = globalThis.MediaRecorder && navigator.mediaDevices ? VOICE.find(([t]) => MediaRecorder.isTypeSupported(t)) : null;
+  if (!type) return drawVoice("This browser cannot record.");
+  d.asking = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    d.asking = false;
+    if (draft === d) drawVoice(e.name === "NotAllowedError" ? "The microphone is blocked for this page." : "No microphone.");
+    return;
+  }
+  d.asking = false;
+  const end = () => stream.getTracks().forEach((t) => t.stop());
+  if (draft !== d) return end();
+  const rec = new MediaRecorder(stream, { mimeType: type[0], audioBitsPerSecond: 48000 });
+  const parts = [];
+  const began = performance.now();
+  let lost = false;
+  const every = setInterval(() => {
+    const s = Math.floor((performance.now() - began) / 1000);
+    d.time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    if (s >= VOICE_WARN) {
+      d.time.classList.add("long");
+      d.says.textContent = `Over a minute. Stop and keep it short: it ends by itself at ${VOICE_STOP / 60} minutes.`;
+    }
+    if (s >= VOICE_STOP) d.rec?.stop();
+  }, 200);
+  rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+  rec.onstop = () => {
+    clearInterval(every);
+    end();
+    const s = (performance.now() - began) / 1000;
+    d.rec = null;
+    if (lost || draft !== d) return;
+    const blob = new Blob(parts, { type: type[0].split(";")[0] });
+    if (!blob.size) return drawVoice("Nothing was recorded.");
+    d.voice = { blob, ext: type[1], url: URL.createObjectURL(blob) };
+    drawVoice(s > VOICE_WARN ? "This note is over a minute. A shorter one is easier to use." : "");
+  };
+  d.rec = {
+    stop(gone = false) {
+      lost = gone;
+      if (rec.state !== "inactive") rec.stop();
+    },
+  };
+  rec.start(1000);
+  drawVoice();
+}
+
+// Puts one new file in review-state. The name is new, so a 422 that asks for
+// the hash of the old file means an earlier try got through.
+async function putNew(path, content, message) {
+  for (let i = 0; ; i++) {
+    try {
+      return await (await st(fileAt(path), { method: "PUT", body: { message, content }, wait: 60000 })).json();
+    } catch (e) {
+      if (e.status === 422) {
+        const f = await (await st(fileAt(path))).json().catch(() => null);
+        if (f?.sha) return { content: { sha: f.sha } };
+      }
+      if (e.status !== 409 || i >= 3) throw e;
+      await pause(400 * (i + 1));
+    }
+  }
+}
+
+async function saveComment(o, run) {
+  const d = draft;
+  if (!d || d.saving) return;
+  const text = d.words.value.trim();
+  if (!text && !d.voice) {
+    d.says.textContent = "Write a line or record one.";
+    return d.words.focus();
+  }
+  d.saving = true;
+  for (const b of [d.save, d.discard, d.words, ...d.voiceRow.querySelectorAll("button")]) b.disabled = true;
+  d.says.textContent = "Saving.";
+  const dir = `${COMMENTS}${o.branch}/`;
+  const capture = `${d.id}.png`;
+  const voice = d.voice ? `${d.id}.${d.voice.ext}` : null;
+  const comment = {
+    version: 1,
+    id: d.id,
+    branch: o.branch,
+    post: run.updated,
+    timestamp: new Date().toISOString(),
+    video: d.video,
+    timecode: d.timecode,
+    box: d.box,
+    text,
+    files: { capture, ...(voice ? { voice } : {}) },
+  };
+  try {
+    await inLine(async () => {
+      const files = [
+        [capture, d.blob],
+        ...(voice ? [[voice, d.voice.blob]] : []),
+        [`${d.id}.json`, `${JSON.stringify(comment, null, 2)}\n`],
+      ];
+      const made = [];
+      for (const [name, what] of files) {
+        const r = await putNew(dir + name, await base64(what), `Comment on ${o.branch}: ${name}`);
+        made.push([dir + name, r.content.sha]);
+      }
+      stateFiles = new Map([...stateFiles, ...made]);
+    });
+  } catch (e) {
+    d.saving = false;
+    if (draft !== d) return tell("The comment was not saved.");
+    for (const b of [d.save, d.discard, d.words, ...d.voiceRow.querySelectorAll("button")]) b.disabled = false;
+    d.says.textContent = `Not saved: ${e.status === 403 || e.status === 404 ? `the token cannot write to ${STATE_REPO}` : e.message}. It is still here: press Save again.`;
+    return;
+  }
+  if (draft === d) stopComment();
+  tell("Comment saved.");
+  draw();
+}
 
 // The review inbox page. Reads /runs.json (npm run inbox) and draws one card
 // per run, newest first. Written once: a run posts with npm run review and
-// never changes this file. View only: picks, approvals and notes happen in
-// the Claude session for the branch.
+// never changes this file. View only: picks and approvals happen in the Claude
+// session for the branch. The phone page (shell.js) draws the same cards, one
+// at a time, with comments.
 //
 // Made for Safari on a phone: videos are muted, inline and looping, and pause
 // off screen. The player sets the reference beside ours in step, one format
@@ -1326,7 +2948,7 @@ function player(formats, beats, late) {
       let t = clock.currentTime;
       if (beat !== null) {
         const b = items[beat];
-        if (t >= (b.to - 0.5) / fps || t < b.from / fps - 0.1) t = seek(b.from / fps);
+        if (t >= (b.to - 0.5) / fps || t < b.from / fps - 0.1) t = seek(b.from / fps, playing);
       }
       if (follow && !follow.seeking && follow.readyState >= 1 && Math.abs(follow.currentTime - t) > 0.12) follow.currentTime = t;
       if (stack && beat === null) {
@@ -1338,9 +2960,10 @@ function player(formats, beats, late) {
     }
     raf = requestAnimationFrame(tick);
   }
-  function seek(t) {
+  // Stopped, a chosen vignette stays where it was put.
+  function seek(t, restart = true) {
     for (const v of [clock, follow]) if (v) v.currentTime = t;
-    if (sideV) {
+    if (sideV && restart) {
       sideV.currentTime = 0;
       if (playing && visible) sideV.play().catch(() => {});
     }
@@ -1501,9 +3124,43 @@ function player(formats, beats, late) {
     }
   }
 
+  // What the comments of the phone page (comments.js) need: the stage, a stop,
+  // and a way to one moment of one video, by its source. False when the run
+  // does not have that video.
+  box.control = {
+    stage,
+    pause: () => setPlaying(false),
+    go(src, t) {
+      const f = formats.find((x) => x.ours === src || x.reference === src);
+      if (f) {
+        if (beat !== null || side) pick(null);
+        setPlaying(false);
+        setFormat(f, t);
+        return true;
+      }
+      const i = items.findIndex((b) => b.vignettes?.some((v) => Object.values(v.clips).includes(src)));
+      if (i < 0) return false;
+      const made = formats.find((x) => items[i].vignettes.some((v) => v.clips[x.ratio] === src));
+      if (made && made !== fmt) setFormat(made, 0);
+      pick(i);
+      const e = entries.find((x) => x.src === src && !x.ours);
+      if (e) put(e);
+      setPlaying(false);
+      jump(sideV ?? clock, t);
+      return true;
+    },
+  };
+
   build();
   seen.observe(stage);
   return box;
+}
+
+// Puts a video at a time, now or as soon as it knows its length.
+function jump(v, t) {
+  const to = () => (v.currentTime = t);
+  if (v.readyState >= 1) to();
+  else v.addEventListener("loadedmetadata", to, { once: true });
 }
 
 // Candidates with no beats to put them under (posted with --candidates
@@ -1637,20 +3294,16 @@ function audition(r, formats) {
     });
   }
 
+  const fmtButtons = formats.map((f) =>
+    h("button", { type: "button", "aria-pressed": String(f === fmt), onclick: () => f !== fmt && setFormat(f) }, f.ratio),
+  );
+  function setFormat(f) {
+    fmt = f;
+    for (const b of fmtButtons) b.setAttribute("aria-pressed", String(b.textContent === f.ratio));
+    setReference();
+    place();
+  }
   if (formats.length > 1) {
-    const fmtButtons = formats.map((f) =>
-      h("button", {
-        type: "button",
-        "aria-pressed": String(f === fmt),
-        onclick: () => {
-          if (f === fmt) return;
-          fmt = f;
-          for (const b of fmtButtons) b.setAttribute("aria-pressed", String(b.textContent === f.ratio));
-          setReference();
-          place();
-        },
-      }, f.ratio),
-    );
     box.append(h("div", { class: "seg", role: "group", "aria-label": "Format of the reference" }, ...fmtButtons));
   }
 
@@ -1710,6 +3363,23 @@ function audition(r, formats) {
     if (candV && candV.duration) fill.style.transform = `scaleX(${Math.min(1, candV.currentTime / candV.duration)})`;
     raf = requestAnimationFrame(tick);
   }
+
+  // As in the player: the stage, a stop, and a way to one moment.
+  box.control = {
+    stage,
+    pause: () => setPlaying(false),
+    go(src, t) {
+      const f = formats.find((x) => x.reference === src);
+      const i = list.findIndex((c) => c.src === src);
+      if (!f && i < 0) return false;
+      if (f && f !== fmt) setFormat(f);
+      if (i >= 0 && i !== pick) choose(i);
+      setPlaying(false);
+      const v = f ? refV : candV;
+      if (v && t != null) jump(v, t);
+      return true;
+    },
+  };
 
   setReference();
   setCandidate();
