@@ -6,7 +6,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9jMN7V0TakYmLoibdoFU0AsChkHf067nyWk/iavHCpo='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/UR9CHjyC3KvpzAW11J412cM4FOpyGnk2GNLej18Ot0='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
@@ -687,8 +687,8 @@ button {
 }
 
 /* The phone page on top of inbox.css: the list, the open review, the comments
-   and the tokens. Every size is a step of 4; type is 22, 15, 13 and mono 12
-   or 11, as in taste.md. */
+   and the tokens. Every size is a step of 4; type is 32 in the list, 22, 15,
+   13 and mono 12 or 11, as in taste.md. */
 [hidden] {
   display: none !important;
 }
@@ -735,8 +735,13 @@ button {
 }
 /* An open review has the screen to itself: its bar takes the place of the top. */
 [data-view="open"] {
-  max-width: 1680px;
+  max-width: none;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
+[data-view="list"] {
+  max-width: 1024px;
+}
+[data-view="open"] .foot,
 [data-view="open"] .top {
   display: none;
 }
@@ -790,78 +795,95 @@ button {
   color: var(--taste-ink-faint);
 }
 
-/* The list: one line a review. */
+/* The list: a review is its picture, its name and when it posted. A dot says
+   it is unread, a dim name that it is answered. */
 .rows {
-  margin: 0;
+  display: grid;
+  gap: 24px;
+  margin: 16px 0 0;
   padding: 0;
   list-style: none;
 }
 .row {
   display: flex;
   align-items: center;
-  margin: 0 -12px;
-  padding: 0 4px 0 12px;
-  border-radius: var(--taste-radius-inner);
-  transition: background-color 150ms var(--taste-ease);
+  gap: 16px;
 }
 .row-open {
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: 72px minmax(0, max-content) minmax(0, 1fr) 104px 104px 88px 80px;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  min-height: 88px;
-  font-size: 13px;
-  line-height: 20px;
+  gap: 32px;
   color: var(--taste-ink-soft);
   text-decoration: none;
 }
-.row-open > * {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .row-pic {
-  width: 72px;
-  height: 72px;
-  border-radius: var(--taste-radius-control);
+  isolation: isolate;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--taste-radius-inner);
   background: var(--taste-panel);
+  overflow: hidden;
+  /* A picture as dark as the page still has a shape. */
+  outline: 1px solid rgba(255, 255, 255, 0.08);
+  outline-offset: -1px;
 }
 .row-pic img {
+  position: relative;
+  z-index: -1;
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+}
+.row-words {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
 }
 .row-project {
-  font-size: 15px;
-  color: var(--taste-ink-body);
-}
-.row[data-state="unread"] .row-project {
+  font-size: 32px;
+  line-height: 40px;
+  letter-spacing: -0.02em;
   font-weight: 500;
   color: var(--taste-ink);
+  overflow-wrap: anywhere;
 }
-.row[data-state="unread"] .row-state {
-  color: var(--taste-ink);
+.row-project::first-letter {
+  text-transform: uppercase;
 }
-.row[data-state="answered"] .row-state,
-.row[data-state="read"] .row-state {
-  color: var(--taste-ink-faint);
+.row[data-state="answered"] .row-project {
+  color: var(--taste-ink-soft);
 }
-.row-id {
-  font-family: var(--taste-mono);
-  font-size: 12px;
+.row[data-state="unread"] .row-words::before {
+  content: "";
+  position: absolute;
+  left: -20px;
+  top: 16px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--taste-ink);
 }
 .row-date {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  line-height: 24px;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .row-do {
   display: flex;
 }
 
-/* The open review: a bar that stays, then the card without its panel. */
+/* The open review: one row on top, then the videos as big as the screen
+   allows, the strip, and room for one line under it. */
 .bar {
   position: sticky;
   top: 0;
@@ -870,31 +892,50 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 60px;
+  height: 48px;
   margin: 0 0 8px;
   background: var(--taste-ground);
 }
 .back {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: 44px;
   margin-left: -4px;
   padding: 0 12px 0 4px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
-  color: var(--taste-ink-body);
+  color: var(--taste-ink);
   text-decoration: none;
 }
+.back svg {
+  flex: none;
+}
+.back-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.back-title::first-letter {
+  text-transform: uppercase;
+}
 .acts {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
-.sheet {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
+.acts .icon[aria-pressed="true"] {
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+}
+.open .seg {
+  padding: 2px;
+}
+.open .seg button {
+  height: 40px;
+  padding: 0 12px;
 }
 .open .card {
   gap: 16px;
@@ -902,23 +943,26 @@ button {
   border-radius: 0;
   background: none;
 }
-.open .branch {
-  align-items: center;
-  margin-top: -8px;
-}
-/* The name says it already. */
-.open .branch .chip ~ code {
+/* The bar has the name, and the reference is always on the left. */
+.open .card:has(.thread) :is(.head, .branch),
+.open .stage .label {
   display: none;
-}
-.open .chip {
-  color: var(--taste-ink-soft);
 }
 .player {
   position: relative;
 }
+.open .pane {
+  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100vh - 192px) * var(--a)));
+  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100svh - 192px) * var(--a)));
+}
 /* Clear of the bar when a comment or a candidate brings it into view. */
 .open .stage {
-  scroll-margin: 88px 0 72px;
+  scroll-margin: 64px 0 72px;
+}
+.strip-fix {
+  background: var(--taste-track);
+  border-radius: var(--taste-radius-inner);
+  color: var(--taste-ink-soft);
 }
 .lost {
   display: grid;
@@ -930,108 +974,72 @@ button {
 .lost p {
   margin: 0;
 }
-.trace summary {
-  padding: 8px 0;
+/* The comments: a small flag on the strip where each one is, then a line for
+   each. An answered one is dim. */
+.flags {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  z-index: 2;
 }
-/* The comments, under the review, or beside it when there is room. */
-.thread {
+.flag {
+  position: absolute;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 16px;
-}
-.thread-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.thread h2,
-.gate h2 {
-  margin: 0;
-  font-size: 15px;
-  line-height: 24px;
-  font-weight: 500;
+  width: 24px;
+  height: 24px;
+  margin: -14px 0 0 -2px;
+  padding: 0 0 0 1px;
+  place-items: center start;
+  border: 0;
+  background: none;
   color: var(--taste-ink);
 }
-.hint {
-  margin: 0;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--taste-ink-soft);
-}
-.hint:empty,
-.compose:empty,
-.says:empty {
+.flag[hidden] {
   display: none;
 }
-.compose {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--taste-radius-inner);
-  background: var(--taste-panel);
-}
-.compose textarea {
+.flag svg {
   display: block;
-  width: 100%;
-  min-height: 88px;
-  padding: 12px;
-  border: 0;
-  border-radius: var(--taste-radius-control);
-  background: var(--taste-track);
-  color: var(--taste-ink);
-  font: inherit;
-  font-size: 16px;
-  resize: vertical;
+  fill: currentColor;
 }
-.compose textarea::placeholder {
+.flag.done {
   color: var(--taste-ink-faint);
 }
-.draft,
-.voice {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.flag.done svg {
+  fill: none;
 }
-.thread audio {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  height: 40px;
-  color-scheme: dark;
+.flag.chosen svg {
+  transform: scale(1.4);
+  transform-origin: left bottom;
 }
-.voice-time {
-  font-family: var(--taste-mono);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--taste-ink-soft);
-}
-.voice-time.long {
-  color: var(--taste-ink);
+.thread {
+  min-height: 48px;
 }
 .said {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  align-items: center;
   gap: 12px;
-  padding: 12px;
-  border-radius: var(--taste-radius-inner);
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-radius: var(--taste-radius-control);
+  scroll-margin-bottom: 16px;
+}
+.line.chosen {
   background: var(--taste-panel);
 }
 .line-go {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 0;
+  min-height: 48px;
+  padding: 4px 0;
   border: 0;
   background: none;
   text-align: left;
@@ -1040,49 +1048,162 @@ button {
   flex: none;
   display: grid;
   place-items: center;
-  width: 88px;
-  height: 88px;
-  border-radius: var(--taste-radius-control);
-  background: var(--taste-ground);
+  width: 56px;
+  height: 40px;
+  border-radius: 4px;
+  background: var(--taste-panel);
   overflow: hidden;
 }
-.line-pic img,
-.line-pic video {
-  max-width: 100%;
-  max-height: 88px;
+.line-pic :is(img, video) {
+  width: 100%;
+  height: 40px;
+  object-fit: cover;
 }
 .line-pic img:not([src]) {
   display: none;
 }
-.line-words {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-.line-at,
-.line-when {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  font-family: var(--taste-mono);
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--taste-ink-faint);
-  overflow-wrap: anywhere;
-}
 .line-at {
-  color: var(--taste-ink-soft);
+  flex: none;
+  width: 32px;
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--taste-ink-faint);
 }
 .line-text {
+  min-width: 0;
   font-size: 15px;
   line-height: 20px;
   color: var(--taste-ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.line.done .line-text {
+  color: var(--taste-ink-soft);
+}
+.line-fixed {
+  margin-left: 12px;
+  color: var(--taste-ink-body);
+}
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--taste-ink-soft);
+}
+.hint:empty,
+.says:empty {
+  display: none;
+}
+.gate h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--taste-ink);
+}
+.open audio {
+  width: 184px;
+  height: 32px;
+  color-scheme: dark;
+}
+
+/* The bar of a comment, in the format of the triage tool: the frame where the
+   strip was, the note under it. Over the dimmed page. */
+.fixing :is(.strip, .flags, .thread) {
+  visibility: hidden;
+}
+.fix {
+  position: relative;
+  z-index: 11;
+  display: grid;
+  gap: 8px;
+  margin-top: -56px;
+  background: var(--taste-ground);
+  box-shadow: 0 0 0 8px var(--taste-ground);
+}
+.fix-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.fix-frame {
+  flex: none;
+  min-width: 128px;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--taste-ink-soft);
+}
+.fix-row input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--taste-ink);
+}
+.fix textarea {
+  flex: 1;
+  min-width: 0;
+  display: block;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: var(--taste-radius-control);
+  background: var(--taste-track);
+  color: var(--taste-ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 22px;
+  resize: none;
+  field-sizing: content;
+  min-height: 44px;
+  max-height: 132px;
+}
+.fix textarea::placeholder {
+  color: var(--taste-ink-soft);
+}
+.fix textarea:focus {
+  outline: 2px solid rgba(244, 243, 240, 0.35);
+}
+.fix [hidden] {
+  display: none;
+}
+.fix .icon {
+  background: var(--taste-track);
+  border-radius: var(--taste-radius-control);
+  color: var(--taste-ink-body);
+}
+.fix .live {
+  width: auto;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--taste-selected);
+  color: var(--taste-ink);
+}
+.fix-clip:empty {
+  display: none;
+}
+.fix-clip video {
+  display: block;
+  width: 72px;
+  height: 44px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.voice {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.voice-time {
+  font-family: var(--taste-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 
 /* The drag, as on the desktop of a Mac: a thin light box that opens from the
-   press. It stays while its comment is written. Under it, what Space does. */
+   press. Let go, what is outside it goes dim, as in the triage tool. */
 [data-view="open"] {
   -webkit-user-select: none;
   user-select: none;
@@ -1106,63 +1227,19 @@ button {
   box-shadow: 0 0 0 1px var(--taste-scrim);
   pointer-events: none;
 }
-/* Taken: the pixels show as they are. */
-.sel:has(.sel-pill),
-body:has(.draft) ~ .sel {
+.sel.set {
   background: none;
-}
-.sel.on {
   outline-width: 2px;
   outline-offset: 0;
+  box-shadow: 0 0 0 9999px rgba(10, 10, 11, 0.55);
 }
-.sel-pill {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 8px 0 12px;
-  border: 0;
-  border-radius: 16px;
-  background: var(--taste-selected);
-  font-family: var(--taste-sans);
-  font-size: 13px;
-  line-height: 16px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--taste-ink);
-  white-space: nowrap;
-  pointer-events: auto;
+/* While it records the page is as it is. */
+.sel.set.on {
+  box-shadow: 0 0 0 4px var(--taste-scrim);
 }
-.sel-pill.in {
-  top: auto;
-  right: 8px;
-  bottom: 8px;
-}
-.sel-pill.left {
-  right: auto;
-  left: 0;
-}
-.sel-pill kbd {
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--taste-track);
-  font-family: var(--taste-mono);
-  font-size: 11px;
-  line-height: 20px;
-  font-weight: 400;
-  color: var(--taste-ink-soft);
-}
-.sel-pill .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--taste-ink);
-}
-.sel.on .dot {
-  border-radius: 2px;
+/* With a comment open a finger draws on the videos, and scrolls elsewhere. */
+.fixing .stage {
+  touch-action: none;
 }
 .was {
   position: absolute;
@@ -1171,29 +1248,6 @@ body:has(.draft) ~ .sel {
   box-shadow: 0 0 0 3px var(--taste-scrim);
   pointer-events: none;
 }
-.cover {
-  position: fixed;
-  inset: 0;
-  z-index: 4;
-  touch-action: none;
-}
-/* With a pointer the drag is enough: the button is for a finger. */
-@media (hover: hover) and (pointer: fine) {
-  .add {
-    display: none;
-  }
-}
-@media (hover: none) {
-  .sel-pill {
-    height: 44px;
-    padding: 0 16px;
-    border-radius: 22px;
-  }
-  .sel-pill kbd {
-    display: none;
-  }
-}
-
 /* The tokens. */
 .gate {
   display: grid;
@@ -1277,8 +1331,12 @@ body:has(.draft) ~ .sel {
   .foot .quiet:hover {
     color: var(--taste-ink);
   }
-  .row:hover {
-    background: var(--taste-panel);
+  .row:hover .row-project {
+    color: var(--taste-ink);
+  }
+  .fix .icon:hover,
+  .strip-fix:hover {
+    background: var(--taste-selected);
   }
   .quiet:not(:disabled):hover {
     background: var(--taste-selected);
@@ -1296,68 +1354,62 @@ body:has(.draft) ~ .sel {
   }
 }
 
-@media (min-width: 1100px) {
-  .sheet {
-    grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-rows: auto 1fr;
-    gap: 32px 40px;
-  }
-  .thread {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    position: sticky;
-    top: 68px;
-    max-height: calc(100vh - 84px);
-    overflow-y: auto;
-  }
-}
-/* On a phone a review is its picture and two lines: the project and when, then
-   what it is and where it stands. */
-@media (max-width: 860px) {
+/* On a phone the picture has the width, and the note its own row. */
+@media (max-width: 720px) {
   .top {
     gap: 8px;
   }
-  .row-open {
-    grid-template-columns: 72px auto minmax(0, 1fr) auto;
-    grid-template-rows: 1fr 1fr;
-    gap: 0 12px;
+  .rows {
+    gap: 32px;
   }
-  .row-pic {
-    grid-row: span 2;
+  .row {
+    position: relative;
+  }
+  .row-open {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .row-words {
+    gap: 0;
+    padding-right: 96px;
   }
   .row-project {
-    grid-column: 2 / span 2;
-    align-self: end;
+    font-size: 22px;
+    line-height: 28px;
   }
-  .row-date {
-    grid-area: 1 / 4;
-    align-self: end;
+  .row[data-state="unread"] .row-words {
+    padding-left: 16px;
   }
-  .row-kind {
-    grid-area: 2 / 2;
-    align-self: start;
-  }
-  .row-id {
-    grid-area: 2 / 3;
-    align-self: start;
-  }
-  .row-state {
-    grid-area: 2 / 4;
-    align-self: start;
-    text-align: right;
-  }
-  .row-comments {
-    display: none;
+  .row[data-state="unread"] .row-words::before {
+    left: 0;
+    top: 10px;
   }
   .row-do {
-    flex-direction: column;
+    position: absolute;
+    right: -12px;
+    bottom: 4px;
   }
-  .bar {
-    margin: 0 -16px 8px;
-    padding: 0 16px;
+  .back-title {
+    font-size: 13px;
   }
-  .bar .quiet {
-    padding: 0 12px;
+  .open .pane {
+    width: calc((100cqw - (var(--n) - 1) * 8px) / var(--n));
+  }
+  .open .seg button {
+    padding: 0 8px;
+  }
+  .open audio {
+    width: 120px;
+  }
+  .fix-note {
+    flex-wrap: wrap;
+  }
+  .fix textarea {
+    flex: 1 0 100%;
+    order: -1;
+  }
+  .fix-note .solid {
+    flex: 1;
   }
 }
 
@@ -1834,14 +1886,6 @@ function tell(text, undo) {
   toastEnd = setTimeout(() => (toast.hidden = true), undo ? 8000 : 5000);
 }
 
-// One line of what a review is.
-function kindOf(run) {
-  if (run.fill) return "Fill";
-  if (run.stage === "ready" || run.stage === "approved") return "Gate two";
-  if (run.stage !== "auditioning") return "In progress";
-  return run.beats?.items.some((b) => b.vignettes?.length) ? "Gate one" : "Contact sheet";
-}
-
 // Read is per device: the post of each branch last opened here. A new post
 // makes it unread again. Answered is in review-state, or the post says it.
 const READ = "adscn-review-read";
@@ -1859,26 +1903,30 @@ function markRead(branch, updated) {
 }
 const isAnswered = (run, branch) => run.stage === "approved" || marked(branch, "answered", run.updated);
 
-const plain = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const titleOf = (run) => (run.fill ? `${run.fill.name} in ${run.title}` : run.title);
 
 function rowOf({ run, problem, branch }, read) {
-  if (problem) return { branch, project: branch.slice(PREFIX.length), id: problem.where, kind: "Invalid", state: "Unread", updated: "", archived: marked(branch, "archived", ""), deleted: marked(branch, "deleted", "") };
+  if (problem) return { branch, project: branch.slice(PREFIX.length), state: "Unread", updated: "", archived: marked(branch, "archived", ""), deleted: marked(branch, "deleted", "") };
   return {
     branch,
-    project: run.fill ? run.fill.name : run.title,
-    // Said once: the id only where it is not the project again.
-    id: plain(run.fill ? run.fill.name : run.title) === plain(run.template) ? "" : run.template,
+    project: titleOf(run),
     thumb: thumbKey(run),
-    kind: kindOf(run),
     state: isAnswered(run, branch) ? "Answered" : read[branch] === run.updated ? "Read" : "Unread",
     updated: run.updated,
-    comments: commentCount(branch),
     archived: marked(branch, "archived", run.updated),
     deleted: marked(branch, "deleted", run.updated),
   };
 }
 
+const line24 = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICONS = {
+  // The two of the triage tool (triage/icons.tsx), and the two that record.
+  check: line24("M5 12.5l4.5 4.5L19 7.5"),
+  fix: line24("M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"),
+  mic: line24("M12 4a2.5 2.5 0 0 1 2.5 2.5v5a2.5 2.5 0 0 1-5 0v-5A2.5 2.5 0 0 1 12 4zM6 11.5a6 6 0 0 0 12 0M12 17.5v3"),
+  record: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>',
+  stop: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>',
+  flag: '<svg width="9" height="12" viewBox="0 0 9 12" aria-hidden="true"><path d="M1 11.5V1h7L6 3.5 8 6H1" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   archive: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12v3H2zM3 6.5v6h10v-6M6.5 9h3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   delete: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5v-2h3v2M4.5 4.5l.5 9h6l.5-9M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
@@ -1893,7 +1941,8 @@ const iconButton = (icon, label, onclick) => {
 // whole ad only where there is nothing smaller. Kept on the device, small, by
 // the hash of its source, and gone with the tokens.
 const THUMBS = "adscn-review-thumbs";
-const THUMB = 144; // px a side, twice what a row shows
+const THUMB = [640, 360]; // px, for a row that shows it at half of that and more
+const WIDE_FIRST = ["16:9", "1:1", "9:16"];
 let thumbs = null; // branch -> { key, url }
 const readThumbs = () => {
   if (!thumbs) {
@@ -1906,18 +1955,18 @@ const readThumbs = () => {
   return thumbs;
 };
 function thumbSources(run) {
-  const first = (m) => SHELL_FORMATS.map((f) => m?.[f]).find(Boolean);
+  const first = (m) => WIDE_FIRST.map((f) => m?.[f]).find(Boolean);
   const still = run.candidates?.find((c) => c.still);
   if (still) return [still.src];
   if (run.sheet?.src && !run.candidates && !run.beats) return [run.sheet.src];
   const beats = run.beats?.items ?? [];
   const small = beats.map((b) => first(b.ours) ?? first((b.vignettes?.find((v) => v.verdict === "pick") ?? b.vignettes?.[0])?.clips)).filter(Boolean);
-  const whole = [run.candidates?.[0]?.src, run.formats?.find((f) => f.ours)?.ours, run.formats?.find((f) => f.reference)?.reference].filter(Boolean);
+  const whole = [run.candidates?.[0]?.src, first(Object.fromEntries((run.formats ?? []).map((f) => [f.ratio, f.ours]))), first(Object.fromEntries((run.formats ?? []).map((f) => [f.ratio, f.reference])))].filter(Boolean);
   return [...small.slice(0, 3), ...whole.slice(0, 1)];
 }
 const thumbKey = (run) => thumbSources(run)[0] ?? "";
 
-// One picture or one frame, cut square. busy says if there is much to see: an
+// One picture or one frame, cut wide. busy says if there is much to see: an
 // ad can open on a plain ground.
 async function thumbFrom(key, run) {
   const [, sha, ext] = key.match(/^gh:([0-9a-f]+)\.(\w+)$/) ?? [];
@@ -1949,11 +1998,12 @@ async function thumbFrom(key, run) {
       hh /= Math.ceil(run.sheet.count / run.sheet.columns);
     }
     // A tall ad has its words above the middle.
-    const side = Math.min(w, hh);
-    const canvas = h("canvas", { width: String(THUMB), height: String(THUMB) });
+    const [tw, th] = THUMB;
+    const k = Math.min(w / tw, hh / th);
+    const canvas = h("canvas", { width: String(tw), height: String(th) });
     const c = canvas.getContext("2d", { willReadFrequently: true });
-    c.drawImage(m, (w - side) / 2, (hh - side) * 0.35, side, side, 0, 0, THUMB, THUMB);
-    const d = c.getImageData(0, 0, THUMB, THUMB).data;
+    c.drawImage(m, (w - tw * k) / 2, (hh - th * k) * 0.35, tw * k, th * k, 0, 0, tw, th);
+    const d = c.getImageData(0, 0, tw, th).data;
     let sum = 0;
     let squares = 0;
     const n = d.length / 4;
@@ -1962,7 +2012,7 @@ async function thumbFrom(key, run) {
       sum += v;
       squares += v * v;
     }
-    return { url: canvas.toDataURL("image/jpeg", 0.75), busy: Math.sqrt(squares / n - (sum / n) ** 2) };
+    return { url: canvas.toDataURL("image/jpeg", 0.7), busy: Math.sqrt(squares / n - (sum / n) ** 2) };
   } finally {
     if (film) m.removeAttribute("src");
     URL.revokeObjectURL(url);
@@ -2041,12 +2091,13 @@ function drawList(archived) {
           "a",
           { class: "row-open", href: linkTo(r.branch) },
           thumbOf(r.branch),
-          h("span", { class: "row-project" }, r.project),
-          h("span", { class: "row-id" }, r.id),
-          h("span", { class: "row-kind" }, r.kind),
-          h("span", { class: "row-comments" }, r.comments ? `${r.comments} comment${r.comments > 1 ? "s" : ""}` : ""),
-          h("span", { class: "row-state" }, r.state === "Read" ? "" : r.state),
-          r.updated ? h("time", { class: "row-date", datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated)) : h("span", { class: "row-date" }),
+          h(
+            "span",
+            { class: "row-words" },
+            h("span", { class: "row-project" }, r.project),
+            r.updated ? h("time", { class: "row-date", datetime: r.updated, title: new Date(r.updated).toLocaleString() }, ago(r.updated)) : null,
+            h("span", { class: "unseen" }, r.state),
+          ),
         ),
         h(
           "span",
@@ -2067,16 +2118,17 @@ let opened = null; // { branch, json, card, thread }
 function shut() {
   if (!opened) return;
   stopComment();
+  opened.sized?.disconnect();
   if (opened.card) drop(opened.card);
   openView.replaceChildren();
   opened = null;
   forgetMedia();
 }
 
-const back = () => {
-  const a = h("a", { class: "back", href: "#/", onclick: (e) => unsaved() && !confirm("Leave without saving the comment?") && e.preventDefault() });
+const back = (title = "") => {
+  const a = h("a", { class: "back", href: "#/", "aria-label": "Inbox", onclick: (e) => unsaved() && !confirm("Leave without saving the comment?") && e.preventDefault() });
   a.innerHTML = ICON.back;
-  a.append("Inbox");
+  a.append(h("span", { class: "back-title" }, title));
   return a;
 };
 
@@ -2136,16 +2188,26 @@ async function drawOpen(branch) {
     if (opened !== mine) return;
     shownRun = run;
     card = runCard(run);
-    card.querySelector(".branch")?.prepend(h("span", { class: "chip" }, kindOf(run)));
     markRead(branch, updated);
   }
   mine.card = card;
   mine.run = shownRun;
   mine.acts = h("div", { class: "acts" });
   mine.thread = h("section", { class: "thread", "aria-label": "Comments" });
+  if (item.run) {
+    // The formats go up in the bar, the comments right under the strip: the
+    // rest of the screen is the videos.
+    const strip = card.querySelector(".strip");
+    const seg = card.querySelector(".seg");
+    if (seg) mine.acts.append(seg);
+    if (strip) strip.after(mine.thread);
+    else card.append(mine.thread);
+    mine.mark = h("span", {});
+    mine.acts.append(mine.mark);
+  }
   openView.replaceChildren(
-    h("div", { class: "bar" }, back(), mine.acts),
-    h("div", { class: "sheet" }, card, item.run ? mine.thread : null),
+    h("div", { class: "bar" }, back(item.run ? titleOf(item.run) : ""), mine.acts),
+    card,
   );
   scrollTo(0, 0);
   drawAround(item);
@@ -2154,17 +2216,16 @@ async function drawOpen(branch) {
 // What changes round an open review without making its videos again.
 function drawAround(item) {
   const { branch, run } = item;
-  document.title = `${run ? (run.fill ? `${run.fill.name} in ${run.title}` : run.title) : branch} · Review`;
+  document.title = `${run ? titleOf(run) : branch} · Review`;
   const posted = run?.updated ?? "";
   const said = run && marked(branch, "answered", posted);
   const json = JSON.stringify([said]);
   if (opened.around !== json) {
     opened.around = json;
-    opened.acts.replaceChildren(
-      ...[
-        run && run.stage !== "approved" ? h("button", { type: "button", class: "quiet", "aria-pressed": String(!!said), onclick: () => setMark(branch, "answered", !said) }, said ? "Answered" : "Mark answered") : null,
-      ].filter(Boolean),
-    );
+    const label = said ? "Answered" : "Mark answered";
+    const b = iconButton("check", label, () => setMark(branch, "answered", !said));
+    b.setAttribute("aria-pressed", String(!!said));
+    opened.mark?.replaceChildren(run.stage !== "approved" ? b : "");
   }
   if (run) drawThread(opened, opened.run ?? run);
 }
@@ -2426,7 +2487,6 @@ function commentPaths(branch) {
   const dir = `${COMMENTS}${branch}/`;
   return [...stateFiles.keys()].filter((p) => p.startsWith(dir) && p.endsWith(".json") && !p.slice(dir.length).includes("/"));
 }
-const commentCount = (branch) => commentPaths(branch).length;
 
 // Files of review-state, by hash, fetched once.
 const kept = new Map(); // sha -> Promise
@@ -2444,25 +2504,35 @@ const stateUrl = (path, type = MIME[path.split(".").pop()] ?? "") => {
   return fromState(sha, async (r) => URL.createObjectURL(new Blob([await r.arrayBuffer()], { type })));
 };
 
-// Where a comment is: the frame, or from one to another.
-const whenOf = (t, video) => [t ? clockOf(t.seconds) + (t.end ? ` to ${clockOf(t.end.seconds)}` : "") : video ? "Still" : "Page"];
-const clockOf = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
+const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const frameOf = (t) => (t.frame + 0.5) / FPS;
 
-// The thread of the open review: what can be said, what is being said, and
-// what was. Only what changed is drawn again, so a voice note keeps playing.
+// The comments of the open review: a flag on the strip where each one is, and
+// a line under it. Only what changed is drawn again, so a voice note keeps
+// playing.
 async function drawThread(o, run) {
   const { thread, branch } = o;
   const paths = commentPaths(branch).sort();
-  const json = JSON.stringify([!!stateToken.get(), stateWhy, paths]);
+  const json = JSON.stringify([!!stateToken.get(), stateWhy, paths.map((p) => [p, stateFiles.get(p)])]);
   if (o.said === json) return;
   o.said = json;
-  o.compose ??= h("div", { class: "compose" });
-  const control = o.card.querySelector(".player")?.control;
-  // For a finger alone: with a pointer the drag is enough.
-  const add = control ? h("button", { type: "button", class: "quiet add", onclick: () => touchSelect(add) }, "Comment") : null;
-  const head = h("div", { class: "thread-head" }, h("h2", {}, "Comments"), add);
+  const player = o.card.querySelector(".player");
+  const control = player?.control;
+  if (control && !o.flags) {
+    o.flags = h("div", { class: "flags" });
+    player.append(o.flags);
+    const fix = iconButton("fix", "Comment (F)", () => openFix());
+    fix.classList.add("strip-fix");
+    player.querySelector(".strip").append(fix);
+    // The strip changes size with the window, and has its length once a video
+    // is read.
+    o.sized = new ResizeObserver(() => placeFlags(o));
+    o.sized.observe(player);
+    player.addEventListener("loadedmetadata", () => placeFlags(o), true);
+  }
   if (!stateToken.get()) {
-    thread.replaceChildren(head, h("p", { class: "hint" }, `Comments are kept in ${STATE_REPO}, which is not connected.`), h("button", { type: "button", class: "quiet", onclick: () => connect("Comments") }, "Connect"));
+    o.flags?.replaceChildren();
+    thread.replaceChildren(h("button", { type: "button", class: "quiet", onclick: () => connect("Comments") }, "Connect comments"));
     return;
   }
   const items = await Promise.all(
@@ -2476,62 +2546,80 @@ async function drawThread(o, run) {
   if (opened !== o || o.said !== json) return;
   // One that did not load is tried again on the next read.
   if (items.some((x) => !x.c)) o.said = "";
-  const good = items.filter((x) => x.c?.timestamp).sort((x, y) => Date.parse(x.c.timestamp) - Date.parse(y.c.timestamp));
+  const good = items.filter((x) => x.c?.timestamp).sort((x, y) => (x.c.timecode?.frame ?? 0) - (y.c.timecode?.frame ?? 0) || Date.parse(x.c.timestamp) - Date.parse(y.c.timestamp));
+  // An answered one has a new file: its line is made again.
   o.lines ??= new Map();
-  for (const { p, c } of good) if (!o.lines.has(p)) o.lines.set(p, commentLine(o, run, control, p, c));
-  thread.replaceChildren(
-    head,
-    o.compose,
-    stateWhy ? h("p", { class: "hint" }, stateWhy) : "",
-    good.length ? h("ol", { class: "said" }, ...good.map((x) => o.lines.get(x.p))) : "",
-  );
+  const now = new Map();
+  for (const { p, c } of good) {
+    const key = `${p} ${stateFiles.get(p)}`;
+    now.set(key, o.lines.get(key) ?? commentLine(o, run, control, p, c));
+  }
+  o.lines = now;
+  thread.replaceChildren(stateWhy ? h("p", { class: "hint" }, stateWhy) : "", now.size ? h("ol", { class: "said" }, ...[...now.values()].map((x) => x.line)) : "");
+  o.flags?.replaceChildren(...[...now.values()].map((x) => x.flag).filter(Boolean));
+  placeFlags(o);
+}
+function placeFlags(o) {
+  const player = o.flags?.parentElement;
+  if (!player || opened !== o) return;
+  const base = player.getBoundingClientRect();
+  for (const { flag, key, c } of o.lines?.values() ?? []) {
+    if (!flag) continue;
+    const at = player.control.where(key, c.timecode ? c.timecode.seconds : 0) ?? player.control.where(ready.get(key), 0);
+    flag.hidden = !at;
+    if (!at) continue;
+    const r = at.el.getBoundingClientRect();
+    flag.style.cssText = `left:${r.left - base.left + r.width * at.x}px;top:${r.top - base.top}px`;
+  }
 }
 
-// One comment: the pixels, the words, the voice. A tap on it goes there.
+// One comment: its flag, and its line with the pixels, the words, the voice
+// and, once Claude worked it off, the answer. A tap on either goes there.
 function commentLine(o, run, control, p, c) {
   const dir = p.slice(0, p.lastIndexOf("/") + 1);
   const key = Object.keys(run.paths ?? {}).find((k) => run.paths[k] === c.video);
-  const pic = h("img", { alt: "" });
-  if (c.files?.capture) stateUrl(dir + c.files.capture).then((u) => (pic.src = u), () => {});
-  const film = c.files?.clip ? h("video", { muted: "", loop: "", playsinline: "", preload: "auto", "aria-label": "Recording" }) : null;
-  if (film) {
-    film.muted = true;
-    stateUrl(dir + c.files.clip).then((u) => (film.src = u), () => {});
-  }
+  const pic = c.files?.clip ? h("video", { muted: "", loop: "", playsinline: "", preload: "auto", "aria-label": "Recording" }) : h("img", { alt: "" });
+  if (c.files?.clip) pic.muted = true;
+  const file = c.files?.clip ?? c.files?.capture;
+  if (file) stateUrl(dir + file).then((u) => (pic.src = u), () => {});
+  const roll = () => c.files?.clip && pic.play().catch(() => {});
+  const text = c.text || (c.files?.voice ? "Voice note" : "Recording");
   const go = () => {
-    if (unsaved()) return tell("Save or discard this comment first.");
+    if (unsaved()) return tell("Send or cancel this comment first.");
     stopComment();
-    const t = c.timecode ? (c.timecode.frame + 0.5) / FPS : null;
-    film?.play().catch(() => {});
+    roll();
+    for (const el of openView.querySelectorAll(".chosen")) el.classList.remove("chosen");
+    flag?.classList.add("chosen");
+    line.classList.add("chosen");
+    line.scrollIntoView({ behavior: "smooth", block: "nearest" });
     if (!c.video) return;
+    const t = c.timecode ? frameOf(c.timecode) : null;
     if (!key || !(control?.go(key, t) || control?.go(ready.get(key), t))) return tell("That video is not in this post any more.");
-    control.stage.scrollIntoView({ behavior: "smooth", block: "nearest" });
     showBox(control, key, c);
   };
-  const older = c.post && Date.parse(c.post) < Date.parse(run.updated);
   let voice = null;
   if (c.files?.voice) {
     voice = h("audio", { controls: "", preload: "metadata", "aria-label": "Voice note" });
     stateUrl(dir + c.files.voice).then((u) => (voice.src = u), () => {});
   }
-  const roll = film ? { onpointerenter: () => film.play().catch(() => {}), onpointerleave: () => film.pause() } : {};
-  return h(
+  const when = c.timecode ? clockOf(c.timecode.seconds) : "";
+  // Done: answered, or made on a post that a newer one replaced.
+  const done = !!c.fixed || (c.post && Date.parse(c.post) < Date.parse(run.updated));
+  const flag = key && control ? h("button", { type: "button", class: `flag${done ? " done" : ""}`, title: text, "aria-label": `Comment ${when}: ${text}`, onclick: go }) : null;
+  if (flag) flag.innerHTML = ICONS.flag;
+  const line = h(
     "li",
-    { class: "line", ...roll },
+    { class: `line${done ? " done" : ""}`, onpointerenter: roll, onpointerleave: () => c.files?.clip && pic.pause() },
     h(
       "button",
-      { type: "button", class: "line-go", onclick: go, "aria-label": c.timecode ? `Go to ${clockOf(c.timecode.seconds)}` : "Show it" },
-      h("span", { class: "line-pic" }, film ?? pic),
-      h(
-        "span",
-        { class: "line-words" },
-        h("span", { class: "line-at" }, ...whenOf(c.timecode, c.video), older ? h("span", {}, "earlier post") : null),
-        h("span", { class: "line-text" }, c.text || (voice ? "Voice note" : film ? "Recording" : "")),
-        h("time", { class: "line-when", datetime: c.timestamp, title: new Date(c.timestamp).toLocaleString() }, ago(c.timestamp)),
-      ),
+      { type: "button", class: "line-go", onclick: go, title: new Date(c.timestamp).toLocaleString() },
+      h("span", { class: "line-pic" }, pic),
+      h("span", { class: "line-at" }, when),
+      h("span", { class: "line-text" }, text, c.fixed?.note ? h("span", { class: "line-fixed" }, c.fixed.note) : null),
     ),
     voice,
   );
+  return { line, flag, key, c };
 }
 
 // The videos and stills on the stage, and the one under a point.
@@ -2593,68 +2681,101 @@ function showBox(control, key, c) {
   place();
 }
 
-let draft = null; // { o, id, blob, box, clip, voice, ... }
-const composing = () => !!(draft || touchMode || from);
+// The bar of a comment being written, in the format of the triage tool
+// (triage/mark.tsx): the frame on a slider, the note, and Send to fix. It
+// stands where the strip was, so nothing on the page moves.
+let draft = null; // { o, id, main, box, frame, clip, voice, ... }
+const composing = () => !!(draft || from);
 // Words, a clip or a voice note that a wrong tap would lose.
 const unsaved = () => !!draft && !draft.saving && !!(draft.clip || draft.clipping || draft.voice || draft.rec || draft.words.value.trim());
-function stopComment() {
-  document.querySelector(".was")?.remove();
-  touchMode?.end();
-  dropDraft();
-  clearBox();
-  letGo();
-}
 
-// The comment being written: the capture, the words, the voice. A new box
-// while there are words changes the picture and keeps them.
-function write(o, run, d) {
+// Opens the bar for a box, or for all of what plays (d.box null). With the bar
+// open a new box takes the place of the old one, and the words stay.
+function write(o, d) {
   if (draft?.o === o) {
-    URL.revokeObjectURL(draft.url);
-    if (draft.clip) URL.revokeObjectURL(draft.clip.url);
-    Object.assign(draft, d, { url: URL.createObjectURL(d.blob), clip: null });
-    drawCapture();
+    dropClip();
+    Object.assign(draft, d, { shot: null });
+    drawBar();
     draft.words.focus({ preventScroll: true });
     return;
   }
   const now = new Date();
   const id = `${now.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}-${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`;
-  const url = URL.createObjectURL(d.blob);
-  const words = h("textarea", { rows: "3", placeholder: "What should change", "aria-label": "Comment" });
-  const voiceRow = h("div", { class: "voice" });
+  const label = h("span", { class: "fix-frame" });
+  const slider = h("input", { type: "range", "aria-label": "Frame", oninput: () => toFrame(+slider.value), onpointerup: () => draft?.words.focus({ preventScroll: true }) });
+  const words = h("textarea", { rows: "1", maxlength: "2000", placeholder: "Say how to fix it", "aria-label": "What to fix" });
+  // As in the triage tool: Enter sends, Shift and Enter is a new line.
+  words.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    saveComment(o);
+  });
+  const film = h("span", { class: "fix-clip" });
+  const tape = iconButton("record", "Record (Space)", () => (draft?.clipping ? draft.clipping.stop() : clip()));
+  const voiceRow = h("span", { class: "voice" });
   const says = h("p", { class: "hint", role: "status" });
-  const save = h("button", { type: "button", class: "solid", onclick: () => saveComment(o, run) }, "Save");
-  const discard = h("button", { type: "button", class: "quiet", onclick: () => stopComment() }, "Discard");
-  const shot = h("div", { class: "draft" });
-  draft = { ...d, o, id, url, shot, words, voiceRow, says, save, discard, clip: null, clipping: null, voice: null, rec: null };
-  o.compose.replaceChildren(
-    shot,
-    words,
-    voiceRow,
+  const cancel = h("button", { type: "button", class: "quiet", onclick: () => stopComment() }, "Cancel");
+  const send = h("button", { type: "button", class: "solid", onclick: () => saveComment(o) }, "Send to fix");
+  const form = h(
+    "div",
+    { class: "fix", role: "group", "aria-label": "Comment" },
+    h("label", { class: "fix-row" }, label, slider),
+    h("div", { class: "fix-row fix-note" }, film, words, tape, voiceRow, cancel, send),
     says,
-    h("div", { class: "acts" }, save, discard),
   );
-  drawCapture();
+  draft = { ...d, o, id, form, label, slider, words, film, tape, voiceRow, says, cancel, send, clip: null, clipping: null, voice: null, rec: null };
+  o.card.querySelector(".player").classList.add("fixing");
+  o.card.querySelector(".strip").after(form);
+  drawBar();
   drawVoice();
   words.focus({ preventScroll: true });
-  o.compose.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  form.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
-function drawCapture() {
+function drawBar() {
   const d = draft;
-  const t = d.clip?.end != null && d.timecode ? { ...d.timecode, end: { seconds: d.clip.end / FPS } } : d.timecode;
-  const pic = d.clip ? h("video", { src: d.clip.url, muted: "", loop: "", autoplay: "", playsinline: "", "aria-label": "The recording" }) : h("img", { src: d.url, alt: "The capture" });
-  if (d.clip) pic.muted = true;
-  d.shot.replaceChildren(h("span", { class: "line-pic" }, pic), h("span", { class: "line-at" }, ...whenOf(t, d.video)));
+  if (!d) return;
+  const [least, most] = d.span ?? [0, 0];
+  d.slider.hidden = most <= least;
+  d.slider.min = least;
+  d.slider.max = most;
+  d.slider.value = d.frame ?? 0;
+  d.slider.disabled = !!(d.clip || d.clipping);
+  d.label.textContent = d.clip && d.frame != null ? `${clockOf(d.frame / FPS)} to ${clockOf((d.clip.end ?? d.frame) / FPS)}` : d.slider.hidden ? "" : `Frame ${d.frame} of ${most}`;
+  d.film.replaceChildren();
+  if (d.clip) {
+    const v = h("video", { src: d.clip.url, muted: "", loop: "", autoplay: "", playsinline: "", "aria-label": "The recording" });
+    v.muted = true;
+    d.film.append(v);
+  }
+  d.tape.hidden = !d.tapes || !!d.clip;
+  d.tape.innerHTML = ICONS[d.clipping ? "stop" : "record"];
+  d.tape.setAttribute("aria-label", d.clipping ? "Stop recording" : "Record (Space)");
+  d.tape.classList.toggle("live", !!d.clipping);
+  if (d.clipping) d.tape.append(h("span", { class: "voice-time" }, "0:00"));
+  d.send.disabled = !!(d.rec || d.clipping);
 }
-function dropDraft() {
-  if (!draft) return;
+function dropClip() {
+  if (!draft?.clip) return;
+  URL.revokeObjectURL(draft.clip.url);
+  draft.clip = null;
+}
+// Shuts the bar. What played before it plays again.
+function stopComment() {
+  document.querySelector(".was")?.remove();
   const d = draft;
-  draft = null;
-  d.rec?.stop(true);
-  d.clipping?.stop(true);
-  URL.revokeObjectURL(d.url);
-  if (d.clip) URL.revokeObjectURL(d.clip.url);
-  if (d.voice) URL.revokeObjectURL(d.voice.url);
-  d.o.compose.replaceChildren();
+  if (d) {
+    dropClip();
+    draft = null;
+    d.rec?.stop(true);
+    d.clipping?.stop(true);
+    if (d.voice) URL.revokeObjectURL(d.voice.url);
+    d.form.remove();
+    const player = d.o.card.querySelector(".player");
+    player.classList.remove("fixing");
+    if (d.played && opened === d.o) player.control.play();
+  }
+  clearBox();
+  letGo();
 }
 
 // The voice note: webm where the browser records it, else the mp4 audio that
@@ -2670,16 +2791,16 @@ function drawVoice(note = "") {
   if (d.voice) {
     d.voiceRow.replaceChildren(
       h("audio", { controls: "", src: d.voice.url, "aria-label": "Your voice note" }),
-      h("button", { type: "button", class: "quiet", onclick: () => (URL.revokeObjectURL(d.voice.url), (d.voice = null), drawVoice()) }, "Remove"),
+      iconButton("delete", "Remove the voice note", () => (URL.revokeObjectURL(d.voice.url), (d.voice = null), drawVoice())),
     );
-  } else if (d.rec) {
-    d.time = h("span", { class: "voice-time" }, "0:00");
-    d.voiceRow.replaceChildren(h("button", { type: "button", class: "quiet rec", onclick: () => d.rec.stop() }, "Stop"), d.time);
   } else {
-    d.voiceRow.replaceChildren(h("button", { type: "button", class: "quiet", onclick: record }, "Record voice"));
+    const b = iconButton(d.rec ? "stop" : "mic", d.rec ? "Stop the voice note" : "Record a voice note", () => (d.rec ? d.rec.stop() : record()));
+    b.classList.toggle("live", !!d.rec);
+    if (d.rec) b.append((d.time = h("span", { class: "voice-time" }, "0:00")));
+    d.voiceRow.replaceChildren(b);
   }
   d.says.textContent = note;
-  d.save.disabled = !!(d.rec || d.clipping);
+  d.send.disabled = !!(d.rec || d.clipping);
 }
 async function record() {
   const d = draft;
@@ -2750,22 +2871,33 @@ async function putNew(path, content, message) {
   }
 }
 
-async function saveComment(o, run) {
+async function saveComment(o) {
   const d = draft;
-  if (!d || d.saving || d.clipping) return;
+  if (!d || d.saving || d.clipping || d.rec) return;
+  const run = o.run;
   const text = d.words.value.trim();
-  if (!text && !d.voice && !d.clip) {
-    d.says.textContent = "Write a line or record one.";
-    return d.words.focus();
-  }
+  if (!text && !d.voice && !d.clip) return d.words.focus();
+  const parts = [d.words, d.slider, d.cancel, d.send, d.tape, ...d.voiceRow.querySelectorAll("button")];
   d.saving = true;
-  for (const b of [d.save, d.discard, d.words, ...d.voiceRow.querySelectorAll("button")]) b.disabled = true;
-  d.says.textContent = "Saving.";
+  for (const b of parts) b.disabled = true;
+  d.says.textContent = "";
+  d.send.textContent = "Sending";
+  const back = (why) => {
+    d.saving = false;
+    for (const b of parts) b.disabled = false;
+    d.send.textContent = "Send to fix";
+    drawBar();
+    d.says.textContent = why;
+  };
+  // The pixels as they stand, or as they stood when the recording began.
+  const shot = d.shot ?? (await shoot(d).catch(() => null));
+  if (draft !== d) return;
+  if (!shot) return back("The capture did not work. Send it again.");
   const dir = `${COMMENTS}${o.branch}/`;
   const capture = `${d.id}.png`;
   const voice = d.voice ? `${d.id}.${d.voice.ext}` : null;
-  const clipped = d.clip ? `${d.id}-clip.${d.clip.ext}` : null;
-  const last = d.clip?.end != null && d.timecode ? { end: { seconds: Math.round((d.clip.end / FPS) * 1000) / 1000, frame: d.clip.end } } : {};
+  const film = d.clip ? `${d.id}-clip.${d.clip.ext}` : null;
+  const moment = (frame) => ({ seconds: Math.round((frame / FPS) * 1000) / 1000, frame });
   const comment = {
     version: 1,
     id: d.id,
@@ -2773,16 +2905,16 @@ async function saveComment(o, run) {
     post: run.updated,
     timestamp: new Date().toISOString(),
     video: d.video,
-    timecode: d.timecode && { ...d.timecode, ...last },
+    timecode: d.frame == null ? null : { ...moment(d.frame), ...(d.clip?.end != null ? { end: moment(d.clip.end) } : {}) },
     box: d.box,
     text,
-    files: { capture, ...(clipped ? { clip: clipped } : {}), ...(voice ? { voice } : {}) },
+    files: { capture, ...(film ? { clip: film } : {}), ...(voice ? { voice } : {}) },
   };
   try {
     await inLine(async () => {
       const files = [
-        [capture, d.blob],
-        ...(clipped ? [[clipped, d.clip.blob]] : []),
+        [capture, shot],
+        ...(film ? [[film, d.clip.blob]] : []),
         ...(voice ? [[voice, d.voice.blob]] : []),
         [`${d.id}.json`, `${JSON.stringify(comment, null, 2)}\n`],
       ];
@@ -2794,14 +2926,10 @@ async function saveComment(o, run) {
       stateFiles = new Map([...stateFiles, ...made]);
     });
   } catch (e) {
-    d.saving = false;
-    if (draft !== d) return tell("The comment was not saved.");
-    for (const b of [d.save, d.discard, d.words, ...d.voiceRow.querySelectorAll("button")]) b.disabled = false;
-    d.says.textContent = `Not saved: ${e.status === 403 || e.status === 404 ? `the token cannot write to ${STATE_REPO}` : e.message}. It is still here: press Save again.`;
-    return;
+    if (draft !== d) return tell("The comment was not sent.");
+    return back(`Not sent: ${e.status === 403 || e.status === 404 ? `the token cannot write to ${STATE_REPO}` : e.message}. It is still here: send it again.`);
   }
   if (draft === d) stopComment();
-  tell("Comment saved.");
   draw();
 }
 
@@ -2810,12 +2938,13 @@ async function saveComment(o, run) {
 // and the release takes the pixels in it, held in memory until Save.
 //
 // The same box can record. Space, while nothing is typed yet, plays the review
-// and records what is in the box; Space again stops. A tap on the pill under
-// the box does the same. So a drag is a picture, and a drag and Space a clip.
-// With no box open, Space plays and stops the review.
+// and records what is in the box; Space again stops. So a drag is a picture,
+// and a drag and Space a clip. With no comment open, Space plays and stops the
+// review.
 //
-// A finger has to scroll as well, so on a touch screen the Comment button
-// turns the next drag into a box.
+// F, or the button at the end of the strip, opens a comment with no box, about
+// all of what plays. On a touch screen, where a drag scrolls, that comes first:
+// then a finger draws the box on the videos.
 
 const SLOP = 4; // px a press may move and still be a click
 const LEAST = 6; // px: a smaller box is a slip
@@ -2823,8 +2952,7 @@ const CLIP_STOP = 30; // seconds: a clip left running stops here
 const PIXELS = 2160; // the longest side of a capture that is not cut from one video
 const CLIP_PIXELS = 1280; // and of a clip
 
-let touchMode = null; // { cover, end } after the Comment button
-let box = null; // the box on the page: { el, r, pill } in page pixels
+let box = null; // the box on the page: { el, r } in page pixels
 
 const reviewOf = () => (opened?.card && opened.item?.run ? { o: opened, control: opened.card.querySelector(".player")?.control } : null);
 const pageRect = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) });
@@ -2833,7 +2961,7 @@ const inView = (r) => ({ left: r.x - scrollX, top: r.y - scrollY, right: r.x - s
 
 function placeBox(r) {
   if (!box) {
-    box = { el: h("div", { class: "sel" }), r, pill: null };
+    box = { el: h("div", { class: "sel" }), r };
     document.documentElement.append(box.el);
   }
   box.r = r;
@@ -2857,7 +2985,7 @@ function letGo() {
 
 // The drag.
 let from = null; // { x, y, id, on, frames }
-const NOT_FROM = "textarea, input, select, audio, .compose, .sel-pill, .toast";
+const NOT_FROM = "textarea, input, select, audio, .fix, .toast";
 function overlaps(r) {
   const v = inView(r);
   return shownMedia()
@@ -2866,7 +2994,7 @@ function overlaps(r) {
 }
 addEventListener("pointerdown", (e) => {
   if (from || !e.isPrimary || e.button !== 0 || e.ctrlKey || e.clientX >= document.documentElement.clientWidth) return;
-  if (e.pointerType === "touch" && !touchMode) return;
+  if (e.pointerType === "touch" && !(draft && e.target.closest?.(".stage"))) return;
   if (openView.hidden || !reviewOf() || draft?.saving || draft?.clipping || !e.target.closest || e.target.closest(NOT_FROM)) return;
   from = { x: e.pageX, y: e.pageY, id: e.pointerId, on: false, frames: new Map(), target: e.target };
 });
@@ -2878,6 +3006,7 @@ addEventListener("pointermove", (e) => {
     document.querySelector(".was")?.remove();
     clearBox();
     toast.hidden = true;
+    from.played = draft ? draft.played : !!reviewOf().control?.playing;
     document.body.classList.add("selecting");
     getSelection()?.removeAllRanges();
     // The box follows a pointer that leaves the window too.
@@ -2905,10 +3034,14 @@ function endDrag(keep) {
   const stop = (e) => (e.stopPropagation(), e.preventDefault());
   addEventListener("click", stop, { capture: true, once: true });
   setTimeout(() => removeEventListener("click", stop, { capture: true }), 0);
-  touchMode?.end();
   if (keep && box.r.width >= LEAST && box.r.height >= LEAST) return d;
+  // No box: one that stood is gone, and the comment is about all of it.
   clearBox();
-  if (!draft) letGo();
+  if (draft) openFix();
+  else {
+    letGo();
+    if (d.played) reviewOf()?.control?.play();
+  }
   return null;
 }
 addEventListener("pointerup", (e) => {
@@ -2916,13 +3049,12 @@ addEventListener("pointerup", (e) => {
   if (!from.on) {
     const t = from.target;
     from = null;
-    touchMode?.end();
-    // A click on nothing lets an empty box go.
-    if (draft && !unsaved() && !t.closest("button, a, summary, .compose")) stopComment();
+    // A click on nothing lets an empty comment go.
+    if (e.pointerType !== "touch" && draft && !unsaved() && !t.closest("button, a, summary")) stopComment();
     return;
   }
   const d = endDrag(true);
-  if (d) take(d.frames);
+  if (d) take(d);
 });
 addEventListener("pointercancel", (e) => from && e.pointerId === from.id && endDrag(false));
 addEventListener("dragstart", (e) => !openView.hidden && e.preventDefault());
@@ -2937,9 +3069,12 @@ addEventListener(
     if (e.key === "Escape") {
       if (from?.on) endDrag(false);
       else if (draft?.clipping) draft.clipping.stop(true);
-      else if (touchMode) touchMode.end();
       else if (draft && !unsaved()) stopComment();
       return;
+    }
+    if (e.code === "KeyF" && !draft && !from && !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) && !e.target.closest?.("input, textarea")) {
+      e.preventDefault();
+      return openFix();
     }
     if (e.code !== "Space" || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
     // Space with the button still down: the box stands as it is, and records.
@@ -2947,7 +3082,7 @@ addEventListener(
       e.preventDefault();
       if (e.repeat) return;
       const d = endDrag(true);
-      if (d) take(d.frames).then((ok) => ok && clip());
+      if (d) take(d).then((ok) => ok && clip());
       return;
     }
     const t = e.target;
@@ -2963,29 +3098,13 @@ addEventListener(
     if (draft.saving) return;
     // Once there are words, a space is a space. A button in focus keeps its key.
     const free = draft.clipping || !draft.words.value;
-    if (!free || (t !== draft.words && t.closest?.("button, a, input, textarea, summary, audio"))) return;
-    if (!draft.clipping && (!box?.pill || draft.clip)) return;
+    if (!free || (t !== draft.words && t.closest?.("button, a, input, textarea, summary, audio") && (byTab || t.closest("textarea")))) return;
+    if (!draft.clipping && (!draft.tapes || draft.clip)) return;
     e.preventDefault();
     if (!e.repeat) draft.clipping ? draft.clipping.stop() : clip();
   },
   true,
 );
-
-// On a touch screen: the next drag is a box, not a scroll.
-function touchSelect(b) {
-  if (touchMode) return touchMode.end();
-  const cover = h("div", { class: "cover" });
-  document.body.append(cover);
-  b.textContent = "Cancel";
-  touchMode = {
-    end() {
-      touchMode = null;
-      cover.remove();
-      b.textContent = "Comment";
-    },
-  };
-  reviewOf()?.control?.stage.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
 
 // The page as a list of strokes: what stands in a rectangle of the view, each
 // stroke drawing one thing at its place. A browser gives a page no picture of
@@ -3002,7 +3121,7 @@ async function strokes(view) {
     c.roundRect(x, y, w, hh, Math.min(radius, w / 2, hh / 2));
   };
   const walk = (el, alpha, clips, radius) => {
-    if (el.classList.contains("compose")) return;
+    if (el.matches(".fix, .flags, .was")) return;
     const s = getComputedStyle(el);
     if (s.display === "none") return;
     const r = el.getBoundingClientRect();
@@ -3073,9 +3192,14 @@ async function strokes(view) {
       }
     }
   };
+  // As the page is with no comment open: the strip is back for the look. Read
+  // in one go, so it is never drawn like that.
+  const fixing = openView.querySelector(".fixing");
+  fixing?.classList.remove("fixing");
   // The bar stays over the rest.
   const parts = [...openView.children];
   for (const el of [...parts.filter((x) => !x.matches(".bar")), ...parts.filter((x) => x.matches(".bar"))]) walk(el, 1, []);
+  fixing?.classList.add("fixing");
   await Promise.all(waits);
   const ground = getComputedStyle(document.documentElement).backgroundColor;
   return (c, scale) => {
@@ -3086,84 +3210,133 @@ async function strokes(view) {
   };
 }
 
-const toBlob = (canvas) => new Promise((done) => canvas.toBlob(done, "image/png"));
-
-// The pixels in the box. In one picture alone they are its own, cut one for
-// one. Else they are the page, as sharp as the sharpest picture in it.
-async function take(frames) {
-  const now = reviewOf();
-  if (!now) return false;
-  if (!stateToken.get()) {
-    clearBox();
-    letGo();
-    tell("Comments need the second token. Press Connect.");
-    return false;
-  }
-  const { o } = now;
-  const mine = box;
-  const view = inView(mine.r);
-  // Of two that fill the box alike, ours, which stands after the reference.
-  const hits = overlaps(mine.r);
+// What a box is about: of two pictures that fill it alike ours, which stands
+// after the reference. box is in the pixels of that picture.
+function about(r) {
+  const view = inView(r);
+  const hits = overlaps(r);
   const main = hits.reduce((a, b) => (!a || b.area > a.area * 0.98 ? b : a), null)?.m ?? null;
-  const fits = main ? fit(main) : null;
-  await Promise.all(hits.map((x) => frames.get(x.m)));
-  const frame = main ? ((await frames.get(main)) ?? null) : null;
-  if (box !== mine || opened !== o) return false;
-  const area = view.width * view.height;
-  const alone = main && hits.length === 1 && hits[0].area > area - 1;
-  const px = (n) => Math.round(n / (fits?.scale ?? 1));
-  let b = null;
-  if (main) {
-    b = { x: Math.floor((view.left - fits.x0) / fits.scale), y: Math.floor((view.top - fits.y0) / fits.scale), width: Math.max(1, px(view.width)), height: Math.max(1, px(view.height)), videoWidth: fits.w, videoHeight: fits.h };
-    if (alone) {
-      b.x = Math.max(0, Math.min(b.x, fits.w - 1));
-      b.y = Math.max(0, Math.min(b.y, fits.h - 1));
-      b.width = Math.min(b.width, fits.w - b.x);
-      b.height = Math.min(b.height, fits.h - b.y);
-    }
+  if (!main) return { hits, main, box: null };
+  const f = fit(main);
+  const px = (n) => Math.max(1, Math.round(n / f.scale));
+  const b = { x: Math.floor((view.left - f.x0) / f.scale), y: Math.floor((view.top - f.y0) / f.scale), width: px(view.width), height: px(view.height), videoWidth: f.w, videoHeight: f.h };
+  const alone = hits.length === 1 && hits[0].area > view.width * view.height - 1;
+  if (alone) {
+    b.x = Math.max(0, Math.min(b.x, f.w - 1));
+    b.y = Math.max(0, Math.min(b.y, f.h - 1));
+    b.width = Math.min(b.width, f.w - b.x);
+    b.height = Math.min(b.height, f.h - b.y);
   }
+  return { hits, main, box: b, alone };
+}
+// The box, or with none all of the stage, in page pixels.
+function area(control) {
+  if (box) return box.r;
+  const r = control.stage.getBoundingClientRect();
+  return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
+}
+const mayWrite = () => {
+  if (stateToken.get()) return true;
+  clearBox();
+  letGo();
+  tell("Connect comments first.");
+  return false;
+};
+
+// Opens the bar on what a drag took.
+async function take(d) {
+  const now = reviewOf();
+  if (!now || !mayWrite()) return false;
+  const { o, control } = now;
+  const mine = box;
+  const { hits, main, box: b } = about(mine.r);
+  await Promise.all(hits.map((x) => d.frames.get(x.m)));
+  const frame = main ? ((await d.frames.get(main)) ?? null) : null;
+  if (box !== mine || opened !== o || draft?.saving) return false;
+  begin(o, control, { main, box: b, frame, hits, played: d.played });
+  mine.el.classList.add("set");
+  return true;
+}
+// Opens it with no box: about all of what plays, on the frame it shows.
+async function openFix() {
+  const now = reviewOf();
+  if (!now?.control || !mayWrite()) return;
+  const { o, control } = now;
+  if (draft?.saving || draft?.clipping) return;
+  const played = draft ? draft.played : control.playing;
+  document.querySelector(".was")?.remove();
+  control.pause();
+  const hits = shownMedia().filter((m) => control.stage.contains(m)).map((m) => ({ m, area: 1 }));
+  if (!hits.length) return tell("The video is still loading.");
+  const main = hits.at(-1).m;
+  const frames = await Promise.all(hits.map((x) => (x.m.tagName === "VIDEO" ? settle(x.m) : null)));
+  if (opened !== o) return;
+  begin(o, control, { main, box: null, frame: frames.at(-1), hits, played });
+}
+function begin(o, control, { main, box: b, frame, hits, played }) {
+  const film = main?.tagName === "VIDEO";
+  const key = main ? fileOf(main) : null;
+  const span = !film ? null : control.stage.contains(main) ? control.span(main) : [0, Math.round(main.duration * FPS) - 1];
+  write(o, { main, box: b, frame: film ? frame : null, video: key ? (pathOf(o, key) ?? null) : null, span, played, tapes: !!clipType() && hits.some((x) => x.m.tagName === "VIDEO") });
+}
+// The stills of a review come in after its list row, with their own keys.
+const pathOf = (o, key) => o.item.run.paths?.[key] ?? o.run?.paths?.[key];
+
+// The slider: both videos go to the frame, and stay.
+function toFrame(f) {
+  const d = draft;
+  const { control } = reviewOf() ?? {};
+  if (!d?.main || !control) return;
+  d.frame = f;
+  d.label.textContent = `Frame ${f} of ${d.span[1]}`;
+  const t = (f + 0.5) / FPS;
+  if (control.stage.contains(d.main)) control.scrub(d.main, t);
+  else d.main.currentTime = t;
+}
+// The box keeps to its picture when the window changes.
+addEventListener("resize", () => {
+  if (!box || !draft?.box || draft.clipping || !draft.main?.isConnected) return;
+  const f = fit(draft.main);
+  const b = draft.box;
+  placeBox({ x: f.x0 + b.x * f.scale + scrollX, y: f.y0 + b.y * f.scale + scrollY, width: b.width * f.scale, height: b.height * f.scale });
+});
+
+// The pixels of the comment. In one picture alone they are its own, cut one
+// for one. Else they are the page, as sharp as the sharpest picture in it.
+async function shoot(d) {
+  const { control } = reviewOf();
+  const r = area(control);
+  // First the frame: a video on its way to one does not count as shown.
+  await Promise.all([...new Set([d.main, ...control.stage.querySelectorAll("video")])].map((m) => m?.tagName === "VIDEO" && getComputedStyle(m).visibility !== "hidden" && still(m, m === d.main ? d.frame : null)));
+  const { hits, main, box: b, alone } = about(r);
   let canvas;
   if (alone) {
     canvas = h("canvas", { width: String(b.width), height: String(b.height) });
     canvas.getContext("2d").drawImage(main, b.x, b.y, b.width, b.height, 0, 0, b.width, b.height);
   } else {
+    const view = inView(r);
     const sharp = Math.max(devicePixelRatio, ...hits.map((x) => 1 / fit(x.m).scale));
     const scale = Math.min(sharp, PIXELS / Math.max(view.width, view.height));
     canvas = h("canvas", { width: String(Math.max(1, Math.round(view.width * scale))), height: String(Math.max(1, Math.round(view.height * scale))) });
     (await strokes(view))(canvas.getContext("2d"), scale);
   }
-  const blob = await toBlob(canvas);
-  if (box !== mine || opened !== o) return false;
-  if (!blob) {
-    clearBox();
-    tell("The capture did not work. Drag again.");
-    return false;
-  }
-  const timecode = frame === null ? null : { seconds: Math.round((frame / FPS) * 1000) / 1000, frame };
-  const key = main ? fileOf(main) : null;
-  write(o, o.item.run, { blob, box: b, timecode, video: key ? (pathOf(o, key) ?? null) : null, main: main?.tagName === "VIDEO" ? main : null });
-  if (hits.some((x) => x.m.tagName === "VIDEO") && clipType()) drawPill();
-  return true;
+  return new Promise((done) => canvas.toBlob(done, "image/png"));
 }
-// The stills of a review come in after its list row, with their own keys.
-const pathOf = (o, key) => o.item.run.paths?.[key] ?? o.run?.paths?.[key];
-
-// Under the box: what Space does. It is a button too, for a finger.
-function drawPill() {
-  if (!box) return;
-  const on = !!draft?.clipping;
-  if (!box.pill) {
-    const b = h("button", { type: "button", class: "sel-pill", onclick: () => (draft?.clipping ? draft.clipping.stop() : clip()) });
-    box.el.append(b);
-    box.pill = b;
-    // Inside the box when there is no room under it.
-    const r = box.el.getBoundingClientRect();
-    if (r.bottom + 44 > innerHeight) b.classList.add("in");
-    if (r.left + r.width < 130) b.classList.add("left");
-  }
-  box.el.classList.toggle("on", on);
-  box.pill.replaceChildren(h("span", { class: "dot" }), h("span", { class: "pill-text" }, on ? "0:00" : "Record"), h("kbd", {}, "Space"));
-  box.pill.setAttribute("aria-label", on ? "Stop recording" : "Record this box");
+// Waits until a stopped video shows its frame.
+async function still(v, frame) {
+  for (let i = 0; i < 40 && v.seeking; i++) await pause(50);
+  const at = frame ?? Math.floor(v.currentTime * FPS + 0.001);
+  const shows = frameTime.get(v);
+  if (shows !== undefined && Math.round(shows * FPS) === at) return;
+  await new Promise((done) => {
+    const late = setTimeout(done, 1500);
+    v.addEventListener("seeked", () => {
+      const on = () => (clearTimeout(late), done());
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(on);
+      setTimeout(on, 250);
+    }, { once: true });
+    v.currentTime = Math.min((at + 0.5) / FPS, v.duration || Infinity);
+  });
 }
 
 const CLIPS = [
@@ -3174,14 +3347,13 @@ const CLIPS = [
 ];
 const clipType = () => (globalThis.MediaRecorder && HTMLCanvasElement.prototype.captureStream ? CLIPS.find(([t]) => MediaRecorder.isTypeSupported(t)) : null);
 
-// Plays the review and records what is in the box, until Space, the pill or
-// CLIP_STOP. The picture that was taken stays, as the first frame.
+// Plays the review and records what is in the box, or all of the stage, until
+// Space, the button or CLIP_STOP. The picture of its first frame goes with it.
 async function clip() {
   const d = draft;
-  const mine = box;
   const now = reviewOf();
   const type = clipType();
-  if (!d || !mine || !now || !type || d.clipping || d.clip) return;
+  if (!d || !now?.control || !type || !d.tapes || d.clipping || d.clip || d.saving) return;
   const { control } = now;
   let gone = false;
   let rec = null;
@@ -3191,8 +3363,14 @@ async function clip() {
       if (rec?.state === "recording") rec.stop();
     },
   };
-  const view = inView(mine.r);
-  const hits = overlaps(mine.r);
+  const quit = () => {
+    d.clipping = null;
+    if (draft === d) drawBar();
+  };
+  const shot = await shoot(d).catch(() => null);
+  const r = area(control);
+  const view = inView(r);
+  const hits = overlaps(r);
   const sharp = Math.max(1, ...hits.map((x) => 1 / fit(x.m).scale));
   const scale = Math.min(sharp, CLIP_PIXELS / Math.max(view.width, view.height));
   // Encoders take even sides.
@@ -3200,7 +3378,7 @@ async function clip() {
   const canvas = h("canvas", { width: String(even(view.width)), height: String(even(view.height)) });
   const c = canvas.getContext("2d");
   const paint = await strokes(view);
-  if (draft !== d || box !== mine || gone) return void (d.clipping = null);
+  if (draft !== d || gone || !shot) return quit();
   paint(c, scale);
   rec = new MediaRecorder(canvas.captureStream(FPS), { mimeType: type[0], videoBitsPerSecond: 6e6 });
   const parts = [];
@@ -3209,35 +3387,32 @@ async function clip() {
   const frame = () => {
     paint(c, scale);
     const s = (performance.now() - began) / 1000;
-    const text = mine.pill?.querySelector(".pill-text");
-    if (text) text.textContent = `0:${String(Math.floor(s)).padStart(2, "0")}`;
+    const time = d.tape.querySelector(".voice-time");
+    if (time) time.textContent = clockOf(s);
     if (s >= CLIP_STOP) return d.clipping?.stop();
     raf = requestAnimationFrame(frame);
   };
   rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
   rec.onstop = async () => {
     cancelAnimationFrame(raf);
-    const seconds = Math.round((performance.now() - began) / 10) / 100;
-    control?.pause();
+    control.pause();
     for (const x of hits) if (x.m.tagName === "VIDEO") x.m.pause();
-    const end = d.main?.isConnected ? await settle(d.main) : null;
+    box?.el.classList.remove("on");
+    const end = d.main?.isConnected && d.main.tagName === "VIDEO" ? await settle(d.main) : null;
     d.clipping = null;
     if (draft !== d) return;
     const blob = new Blob(parts, { type: type[0].split(";")[0] });
     if (!gone && blob.size) {
-      d.clip = { blob, ext: type[1], url: URL.createObjectURL(blob), seconds, end };
-      box?.pill?.remove();
-      if (box) box.pill = null;
-      box?.el.classList.remove("on");
-    } else drawPill();
-    drawCapture();
-    drawVoice();
+      d.shot = shot;
+      d.clip = { blob, ext: type[1], url: URL.createObjectURL(blob), end };
+    } else if (d.frame != null) toFrame(d.frame);
+    drawBar();
     d.words.focus({ preventScroll: true });
   };
-  drawPill();
-  drawVoice();
+  box?.el.classList.add("on");
+  drawBar();
   rec.start(500);
-  control?.play();
+  control.play();
   for (const v of held) v.play().catch(() => {});
   raf = requestAnimationFrame(frame);
 }
@@ -3720,6 +3895,22 @@ function player(formats, beats, late) {
   // does not have that video.
   box.control = {
     stage,
+    // Where a moment of a video is on the page: the beat it is in and how far
+    // into it, from 0 to 1. Null until that is known.
+    where(src, t) {
+      const f = t * fps;
+      const own = formats.some((x) => x.ours === src || x.reference === src);
+      const i = own ? items.findIndex((b) => f >= b.from && f < b.to) : items.findIndex((b) => b.vignettes?.some((v) => Object.values(v.clips).includes(src)));
+      if (i >= 0) return { el: segs[i], x: Math.min(1, own ? (f - items[i].from) / (items[i].to - items[i].from) : f / (items[i].to - items[i].from)) };
+      return own && whole && total ? { el: whole, x: Math.min(1, f / total) } : null;
+    },
+    // The first and last frame a slider may reach, and the way there. A
+    // candidate has its own time.
+    span: (v) => (v === sideV ? [0, Math.round(v.duration * fps) - 1] : beat !== null ? [items[beat].from, items[beat].to - 1] : [0, (total || Math.round(clock.duration * fps)) - 1]),
+    scrub: (v, t) => (v === sideV ? (v.currentTime = t) : seek(t, false)),
+    get playing() {
+      return playing;
+    },
     pause: () => setPlaying(false),
     play: () => setPlaying(true),
     toggle: () => setPlaying(!playing),
@@ -3960,6 +4151,17 @@ function audition(r, formats) {
   // As in the player: the stage, a stop, and a way to one moment.
   box.control = {
     stage,
+    where(src, t) {
+      const i = list.findIndex((c) => c.src === src);
+      if (i >= 0 && N > 1) return { el: tiles[i].button, x: 0.5 };
+      const v = i >= 0 ? candV : refV;
+      return v?.duration ? { el: now, x: Math.min(1, t / v.duration) } : i >= 0 && !v ? { el: now, x: 0.5 } : null;
+    },
+    span: (v) => [0, Math.round(v.duration * 30) - 1],
+    scrub: (v, t) => (v.currentTime = t),
+    get playing() {
+      return playing;
+    },
     pause: () => setPlaying(false),
     play: () => setPlaying(true),
     toggle: () => setPlaying(!playing),
