@@ -47,6 +47,7 @@ Everything the page writes is in the private repo thomasp2025/review-state, on `
 state.json
 comments/<branch>/<id>.json
 comments/<branch>/<id>.png
+comments/<branch>/<id>-clip.webm
 comments/<branch>/<id>.webm
 ```
 
@@ -75,11 +76,11 @@ written last, so the files it names are there. Files are only added.
 | `branch` | The review branch in adscn. |
 | `post` | `updated` of the review.json it was made on. Older than the one there now: the comment is on an earlier post. |
 | `timestamp` | When it was saved. |
-| `video` | The file in the review branch: ours, the reference, or a candidate. |
-| `timecode` | The frame, counted from 0 at 30 a second, and its time. `null` on a still. |
-| `box` | The box in pixels of the video, from its top left, and the size of the video. |
-| `text` | The words. Empty when there is only a voice note. |
-| `files` | Beside the json. `capture` is the box cut out of that frame. `voice` is there when one was recorded: webm, or m4a from a Safari that cannot make webm. |
+| `video` | The file in the review branch: ours, the reference, or a candidate. When the box covers more than one, the one it covers most, and ours over the reference. `null` when it covers none. |
+| `timecode` | The frame, counted from 0 at 30 a second, and its time. `null` on a still. With a clip it has an `end` too, `{ "seconds", "frame" }`, where the clip stopped. The video loops, so `end` can be before the start. |
+| `box` | The box in pixels of the video, from its top left, and the size of the video. A box can start anywhere on the page, so it can run past the edges of the video: `x` and `y` can be below 0. `null` when `video` is. |
+| `text` | The words. Empty when there is only a clip or a voice note. |
+| `files` | Beside the json. `capture` is what the box showed on that frame: cut from the video when the box is inside it, else the page. `clip` is there when the box was recorded as it played, 30 seconds at most: webm, or mp4 from a Safari that cannot make webm. `voice` is there when one was recorded: webm, or m4a from a Safari that cannot make webm. |
 
 Read them with the REST API:
 
