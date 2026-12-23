@@ -6,7 +6,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LoBTNjrcYUObMnqkIHee/vUPTf5C7oO/PJsMP688vcw='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-v0s/j7cmc9oM0hq1Ntr1wuS7VbMURYObCkBIpThFrss='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
@@ -972,8 +972,8 @@ button {
   position: relative;
 }
 .open .pane {
-  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100vh - 264px) * var(--a)));
-  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100svh - 264px) * var(--a)));
+  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100vh - 252px) * var(--a)));
+  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100svh - 252px) * var(--a)));
 }
 /* Clear of the bar when a comment or a candidate brings it into view. */
 .open .stage {
@@ -983,13 +983,10 @@ button {
 .open .pane:last-child {
   cursor: crosshair;
 }
-/* Fix and Record, and the bar they open: the footer of the triage tool. */
+/* Fix, and the bar it opens. */
 .tools {
   display: flex;
-  gap: 8px;
-  width: 100%;
-  max-width: 520px;
-  margin: 0 auto;
+  justify-content: center;
 }
 .tool {
   flex: 1;
@@ -1008,7 +1005,9 @@ button {
   white-space: nowrap;
 }
 .tools .tool {
-  height: 56px;
+  flex: none;
+  padding: 0 20px 0 14px;
+  color: var(--taste-ink-body);
 }
 .tool.main {
   background: var(--taste-ink);
@@ -1400,12 +1399,42 @@ button {
 .marks.mirror .sel {
   box-shadow:
     inset 0 0 0 1.5px rgba(255, 255, 255, 0.6),
-    0 0 0 9999px rgba(10, 10, 11, 0.22);
+    0 0 0 9999px rgba(10, 10, 11, 0.72);
 }
 .marks.set.mirror .sel {
   box-shadow:
     inset 0 0 0 1.5px rgba(255, 255, 255, 0.6),
-    0 0 0 9999px rgba(10, 10, 11, 0.42);
+    0 0 0 9999px rgba(10, 10, 11, 0.72);
+}
+/* A comment is open: the template is the one place for a box, in a light ring,
+   and the rest is shaded. With a box the reference shows that part alone. */
+.fixing .pane:last-child::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--taste-radius-control);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+}
+.fixing .pane:not(:last-child) {
+  cursor: not-allowed;
+}
+.fixing .pane:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--taste-radius-control);
+  background: rgba(10, 10, 11, 0.72);
+}
+.fixing .stage.taping .pane::after,
+.fixing .pane:not(:last-child):has(.marks)::after {
+  display: none;
+}
+.open:has(.fixing) .bar > * {
+  opacity: 0.3;
+}
+.open:has(.fixing) .acts {
+  pointer-events: none;
 }
 /* While it records, the frame breathes. */
 .marks.on .sel {
@@ -2791,11 +2820,8 @@ async function drawThread(o, run) {
   if (control && !o.flags) {
     o.flags = h("div", { class: "flags" });
     player.append(o.flags);
-    // In plain sight under the strip, as the buttons of the triage tool.
-    const fix = wordButton("fix", "Fix", "Fix (F)", () => openFix());
-    fix.classList.add("main");
-    const tape = clipType() && run.formats?.length ? wordButton("record", "Record", "Record (R)", () => recordAll()) : null;
-    player.querySelector(".strip").after(h("div", { class: "tools" }, fix, tape));
+    // In plain sight under the strip.
+    player.querySelector(".strip").after(h("div", { class: "tools" }, wordButton("fix", "Fix", "Fix (F)", () => openFix())));
     // The strip changes size with the window, and has its length once a video
     // is read.
     o.sized = new ResizeObserver(() => placeFlags(o));
@@ -3283,9 +3309,9 @@ async function saveComment(o) {
 // and records what is in both boxes; Space again stops. With no comment open,
 // Space plays and stops the review.
 //
-// Fix (F) opens a comment with no box, about the whole picture, and Record (R)
-// records all of it. On a touch screen, where a drag scrolls, that comes first:
-// then a finger draws the box.
+// Fix (F) opens a comment with no box, about the whole picture. On a touch
+// screen, where a drag scrolls, that comes first: then a finger draws the box.
+// With a comment open all but the template is shaded: that is where a box goes.
 
 const SLOP = 4; // px a press may move and still be a click
 const LEAST = 6; // px: a smaller box is a slip
@@ -3411,17 +3437,16 @@ addEventListener(
   "keydown",
   (e) => {
     if (e.key === "Tab") byTab = true;
-    if (openView.hidden || openComment) return;
+    if (openView.hidden || openComment?.open) return;
     if (e.key === "Escape") {
       if (from?.on) endDrag(false);
       else if (draft?.clipping) draft.clipping.stop(true);
       else if (draft && !unsaved()) stopComment();
       return;
     }
-    const plain = !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey);
-    if ((e.code === "KeyF" || e.code === "KeyR") && plain && !draft && !from && !e.target.closest?.("input, textarea")) {
+    if (e.code === "KeyF" && !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) && !draft && !from && !e.target.closest?.("input, textarea")) {
       e.preventDefault();
-      return e.code === "KeyF" ? openFix() : recordAll();
+      return openFix();
     }
     if (e.code !== "Space" || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
     // Space with the button still down: the box stands as it is, and records.
@@ -3481,11 +3506,6 @@ async function openFix() {
   s.control.pause();
   const [frame] = await Promise.all([s.ours, s.ref].map((x) => (isFilm(x) ? settle(x.m) : null)));
   if (opened === s.o) begin(s, frame, played);
-}
-// Record with no box: all of what plays, from here on.
-async function recordAll() {
-  await openFix();
-  if (draft && !box) await clip();
 }
 function begin({ o, control, ours }, frame, played) {
   const film = isFilm(ours);
@@ -3608,6 +3628,7 @@ async function clip() {
   }
   reels = [s.ours, s.ref].filter(isFilm).map((x) => reel(x, type));
   const live = (on) => {
+    s.control.stage.classList.toggle("taping", on);
     for (const el of openView.querySelectorAll(".marks")) el.classList.toggle("on", on);
   };
   live(true);
