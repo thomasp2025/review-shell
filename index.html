@@ -6,7 +6,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MK6TaIbxhmd6FR3PrJGnIaDHFmqaZJX/mTNThaescxk='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uDRpKyySRLudun/dGUlJVVTSVzqwD+gKaNcEKk8FrZQ='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
@@ -967,17 +967,47 @@ button {
   position: relative;
 }
 .open .pane {
-  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100vh - 192px) * var(--a)));
-  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100svh - 192px) * var(--a)));
+  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100vh - 264px) * var(--a)));
+  width: min(calc((100cqw - (var(--n) - 1) * 8px) / var(--n)), calc((100svh - 264px) * var(--a)));
 }
 /* Clear of the bar when a comment or a candidate brings it into view. */
 .open .stage {
   scroll-margin: 64px 0 72px;
+  cursor: crosshair;
 }
-.strip-fix {
+/* Fix and Record, and the bar they open: the footer of the triage tool. */
+.tools {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.tool {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--taste-radius-control);
   background: var(--taste-track);
-  border-radius: var(--taste-radius-inner);
-  color: var(--taste-ink-soft);
+  color: var(--taste-ink);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tools .tool {
+  height: 56px;
+}
+.tool.main {
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+}
+.tool:disabled {
+  opacity: 0.35;
 }
 .lost {
   display: grid;
@@ -1125,15 +1155,24 @@ button {
 
 /* The bar of a comment, in the format of the triage tool: the frame where the
    strip was, the note under it. Over the dimmed page. */
-.fixing :is(.strip, .flags, .thread) {
+.fixing :is(.flags, .thread) {
   visibility: hidden;
+}
+.fixing :is(.strip, .tools) {
+  display: none;
+}
+/* It stops at its frame, in a light ring. */
+.fixing .stage :is(video, img, .crop, .stack) {
+  box-shadow: 0 0 0 2px var(--taste-ink-soft);
 }
 .fix {
   position: relative;
   z-index: 11;
   display: grid;
   gap: 8px;
-  margin-top: -56px;
+  width: 100%;
+  max-width: 752px;
+  margin: 0 auto;
   background: var(--taste-ground);
   box-shadow: 0 0 0 8px var(--taste-ground);
 }
@@ -1141,7 +1180,9 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+}
+.fix .solid {
+  flex: 2;
 }
 .fix-frame {
   flex: none;
@@ -1154,7 +1195,7 @@ button {
 .fix-row input {
   flex: 1;
   min-width: 0;
-  height: 44px;
+  height: 28px;
   margin: 0;
   accent-color: var(--taste-ink);
 }
@@ -1162,7 +1203,7 @@ button {
   flex: 1;
   min-width: 0;
   display: block;
-  padding: 11px 12px;
+  padding: 10px 12px;
   border: 0;
   border-radius: var(--taste-radius-control);
   background: var(--taste-track);
@@ -1172,7 +1213,7 @@ button {
   line-height: 22px;
   resize: none;
   field-sizing: content;
-  min-height: 44px;
+  min-height: 64px;
   max-height: 132px;
 }
 .fix textarea::placeholder {
@@ -1190,23 +1231,20 @@ button {
   color: var(--taste-ink-body);
 }
 .fix .live {
-  width: auto;
-  gap: 8px;
-  padding: 0 12px;
   background: var(--taste-selected);
-  color: var(--taste-ink);
 }
 .fix-clip:empty {
   display: none;
 }
 .fix-clip video {
   display: block;
-  width: 72px;
-  height: 44px;
+  width: 112px;
+  height: 64px;
   border-radius: 4px;
   object-fit: cover;
 }
 .voice {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1350,7 +1388,7 @@ button {
     color: var(--taste-ink);
   }
   .fix .icon:hover,
-  .strip-fix:hover {
+  .tool:not(.main):hover {
     background: var(--taste-selected);
   }
   .quiet:not(:disabled):hover {
@@ -1398,15 +1436,11 @@ button {
   .open audio {
     width: 120px;
   }
-  .fix-note {
+  .fix .send {
     flex-wrap: wrap;
   }
-  .fix textarea {
+  .fix .solid {
     flex: 1 0 100%;
-    order: -1;
-  }
-  .fix-note .solid {
-    flex: 1;
   }
 }
 
@@ -1918,6 +1952,13 @@ function rowOf({ run, problem, branch }, read) {
   };
 }
 
+// A button with a picture and a word, as in the triage tool.
+const wordButton = (icon, text, label, onclick) => {
+  const b = h("button", { type: "button", class: "tool", "aria-label": label, title: label, onclick });
+  b.innerHTML = ICONS[icon];
+  b.append(h("span", {}, text));
+  return b;
+};
 const line24 = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICONS = {
   // The two of the triage tool (triage/icons.tsx), and the two that record.
@@ -2605,9 +2646,11 @@ async function drawThread(o, run) {
   if (control && !o.flags) {
     o.flags = h("div", { class: "flags" });
     player.append(o.flags);
-    const fix = iconButton("fix", "Comment (F)", () => openFix());
-    fix.classList.add("strip-fix");
-    player.querySelector(".strip").append(fix);
+    // In plain sight under the strip, as the buttons of the triage tool.
+    const fix = wordButton("fix", "Fix", "Fix (F)", () => openFix());
+    fix.classList.add("main");
+    const tape = clipType() && run.formats?.length ? wordButton("record", "Record", "Record (R)", () => recordAll()) : null;
+    player.querySelector(".strip").after(h("div", { class: "tools" }, fix, tape));
     // The strip changes size with the window, and has its length once a video
     // is read.
     o.sized = new ResizeObserver(() => placeFlags(o));
@@ -2787,7 +2830,7 @@ function write(o, d) {
   const id = `${now.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}-${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`;
   const label = h("span", { class: "fix-frame" });
   const slider = h("input", { type: "range", "aria-label": "Frame", oninput: () => toFrame(+slider.value), onpointerup: () => draft?.words.focus({ preventScroll: true }) });
-  const words = h("textarea", { rows: "1", maxlength: "2000", placeholder: "Say how to fix it", "aria-label": "What to fix" });
+  const words = h("textarea", { rows: "2", maxlength: "2000", placeholder: "Drag over the part, then say how to fix it", "aria-label": "What to fix" });
   // As in the triage tool: Enter sends, Shift and Enter is a new line.
   words.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
@@ -2795,21 +2838,22 @@ function write(o, d) {
     saveComment(o);
   });
   const film = h("span", { class: "fix-clip" });
-  const tape = iconButton("record", "Record (Space)", () => (draft?.clipping ? draft.clipping.stop() : clip()));
+  const tape = wordButton("record", "Record", "Record (Space)", () => (draft?.clipping ? draft.clipping.stop() : clip()));
   const voiceRow = h("span", { class: "voice" });
   const says = h("p", { class: "hint", role: "status" });
-  const cancel = h("button", { type: "button", class: "quiet", onclick: () => stopComment() }, "Cancel");
-  const send = h("button", { type: "button", class: "solid", onclick: () => saveComment(o) }, "Send to fix");
+  const cancel = h("button", { type: "button", class: "tool", onclick: () => stopComment() }, "Cancel");
+  const send = h("button", { type: "button", class: "tool main solid", onclick: () => saveComment(o) }, "Send to fix");
   const form = h(
     "div",
     { class: "fix", role: "group", "aria-label": "Comment" },
     h("label", { class: "fix-row" }, label, slider),
-    h("div", { class: "fix-row fix-note" }, film, words, tape, voiceRow, cancel, send),
+    h("div", { class: "fix-row fix-note" }, film, words),
+    h("div", { class: "fix-row send" }, cancel, tape, voiceRow, send),
     says,
   );
   draft = { ...d, o, id, form, label, slider, words, film, tape, voiceRow, says, cancel, send, clip: null, clipping: null, voice: null, rec: null };
   o.card.querySelector(".player").classList.add("fixing");
-  o.card.querySelector(".strip").after(form);
+  o.card.querySelector(".tools").after(form);
   drawBar();
   drawVoice();
   words.focus({ preventScroll: true });
@@ -2835,7 +2879,7 @@ function drawBar() {
   d.tape.innerHTML = ICONS[d.clipping ? "stop" : "record"];
   d.tape.setAttribute("aria-label", d.clipping ? "Stop recording" : "Record (Space)");
   d.tape.classList.toggle("live", !!d.clipping);
-  if (d.clipping) d.tape.append(h("span", { class: "voice-time" }, "0:00"));
+  d.tape.append(d.clipping ? h("span", { class: "voice-time" }, "0:00") : h("span", {}, "Record"));
   d.send.disabled = !!(d.rec || d.clipping);
 }
 function dropClip() {
@@ -2878,7 +2922,7 @@ function drawVoice(note = "") {
       iconButton("delete", "Remove the voice note", () => (URL.revokeObjectURL(d.voice.url), (d.voice = null), drawVoice())),
     );
   } else {
-    const b = iconButton(d.rec ? "stop" : "mic", d.rec ? "Stop the voice note" : "Record a voice note", () => (d.rec ? d.rec.stop() : record()));
+    const b = wordButton(d.rec ? "stop" : "mic", d.rec ? "" : "Voice", d.rec ? "Stop the voice note" : "Record a voice note", () => (d.rec ? d.rec.stop() : record()));
     b.classList.toggle("live", !!d.rec);
     if (d.rec) b.append((d.time = h("span", { class: "voice-time" }, "0:00")));
     d.voiceRow.replaceChildren(b);
@@ -3026,8 +3070,8 @@ async function saveComment(o) {
 // and a drag and Space a clip. With no comment open, Space plays and stops the
 // review.
 //
-// F, or the button at the end of the strip, opens a comment with no box, about
-// all of what plays. On a touch screen, where a drag scrolls, that comes first:
+// Fix (F) opens a comment with no box, about all of what plays, and Record (R)
+// records all of it. On a touch screen, where a drag scrolls, that comes first:
 // then a finger draws the box on the videos.
 
 const SLOP = 4; // px a press may move and still be a click
@@ -3159,6 +3203,10 @@ addEventListener(
     if (e.code === "KeyF" && !draft && !from && !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) && !e.target.closest?.("input, textarea")) {
       e.preventDefault();
       return openFix();
+    }
+    if (e.code === "KeyR" && !draft && !from && !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) && !e.target.closest?.("input, textarea")) {
+      e.preventDefault();
+      return recordAll();
     }
     if (e.code !== "Space" || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
     // Space with the button still down: the box stands as it is, and records.
@@ -3356,6 +3404,11 @@ async function openFix() {
   const frames = await Promise.all(hits.map((x) => (x.m.tagName === "VIDEO" ? settle(x.m) : null)));
   if (opened !== o) return;
   begin(o, control, { main, box: null, frame: frames.at(-1), hits, played });
+}
+// Record with no box: all of what plays, from here on.
+async function recordAll() {
+  await openFix();
+  if (draft && !box) await clip();
 }
 function begin(o, control, { main, box: b, frame, hits, played }) {
   const film = main?.tagName === "VIDEO";
