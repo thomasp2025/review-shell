@@ -47,13 +47,15 @@ Everything the page writes is in the private repo thomasp2025/review-state, on `
 state.json
 comments/<branch>/<id>.json
 comments/<branch>/<id>.png
+comments/<branch>/<id>-reference.png
 comments/<branch>/<id>-clip.webm
-comments/<branch>/<id>.webm
+comments/<branch>/<id>-reference-clip.webm
 ```
 
 `<branch>` is the whole review branch, slashes included: `comments/review/logo-sting/`. The json is
-written last, so the files it names are there. Files are only added. The one change is `fixed`, the answer
-of a session (`npm run review:fixes -- done <id> "<answer>"` in adscn).
+written last, so the files it names are there. A session changes one thing, `fixed`, its answer
+(`npm run review:fixes -- done <id> "<answer>"` in adscn). A comment that is canceled on the page is
+deleted: the json at once, the pictures some seconds later.
 
 ### A comment
 
@@ -67,8 +69,13 @@ of a session (`npm run review:fixes -- done <id> "<answer>"` in adscn).
   "video": "ours-9x16.mp4",
   "timecode": { "seconds": 3.4, "frame": 102 },
   "box": { "x": 120, "y": 640, "width": 480, "height": 210, "videoWidth": 1080, "videoHeight": 1920 },
+  "reference": {
+    "video": "reference-9x16.mp4",
+    "timecode": { "seconds": 3.4, "frame": 102 },
+    "box": { "x": 80, "y": 427, "width": 320, "height": 140, "videoWidth": 720, "videoHeight": 1280 }
+  },
   "text": "This line sits too low.",
-  "files": { "capture": "20261223-193000-k3f9.png", "voice": "20261223-193000-k3f9.webm" },
+  "files": { "capture": "20261223-193000-k3f9.png", "reference": "20261223-193000-k3f9-reference.png" },
   "fixed": { "note": "It sits 40 higher now.", "timestamp": "2026-12-23T19:52:10.000Z" }
 }
 ```
@@ -78,11 +85,12 @@ of a session (`npm run review:fixes -- done <id> "<answer>"` in adscn).
 | `branch` | The review branch in adscn. |
 | `post` | `updated` of the review.json it was made on. Older than the one there now: the comment is on an earlier post. |
 | `timestamp` | When it was saved. |
-| `video` | The file in the review branch: ours, the reference, or a candidate. When the box covers more than one, the one it covers most, and ours over the reference. `null` when it covers none. |
+| `video` | The file in the review branch the box is on: ours, or the candidate that stands in its place. |
 | `timecode` | The frame, counted from 0 at 30 a second, and its time. `null` on a still. With a clip it has an `end` too, `{ "seconds", "frame" }`, where the clip stopped. The video loops, so `end` can be before the start. |
-| `box` | The box in pixels of the video, from its top left, and the size of the video. A box can start anywhere on the page, so it can run past the edges of the video: `x` and `y` can be below 0. `null` when `video` is, and when the comment has no box: then it is about all of it. |
-| `text` | The words. Empty when there is only a clip or a voice note. |
-| `files` | Beside the json. `capture` is what the box showed on that frame: cut from the video when the box is inside it, else the page. `clip` is there when the box was recorded as it played, 30 seconds at most: webm, or mp4 from a Safari that cannot make webm. `voice` is there when one was recorded: webm, or m4a from a Safari that cannot make webm. |
+| `box` | The box in pixels of the video, from its top left, and the size of the video. `null` when the comment has no box: then it is about the whole picture. |
+| `reference` | The reference beside it: its file, the same frame, and the same box in its own pixels. Not there when no reference was on show. |
+| `text` | The words, typed or dictated. Empty when there is only a clip. |
+| `files` | Beside the json. `capture` is what the box showed on that frame, or the whole picture. `clip` is there when it was recorded as it played, 30 seconds at most: webm, or mp4 from a Safari that cannot make webm. `reference` and `referenceClip` are the same two from the reference. |
 | `fixed` | Not there until a session answers. `note` is the answer, shown after the words. |
 
 Read them with the REST API:
