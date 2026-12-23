@@ -6,7 +6,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uDRpKyySRLudun/dGUlJVVTSVzqwD+gKaNcEKk8FrZQ='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-e3kDIQvmaTRzu4UdJ2uIkbwj6s8KvzNnmleW/E8hP8w='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
@@ -1727,6 +1727,10 @@ async function loadTitles() {
   return titles;
 }
 
+// The inbox is for templates alone. A template has the ad it is made from, or
+// the beats of its own; a tool or a registry that was posted here has neither.
+const isTemplate = (f) => !!(f.fill || f.beats?.items?.length || Object.keys(f.assets.reference ?? {}).length);
+
 // One branch, one run: review.json at its root, its files beside it.
 async function readBranch(name, sha) {
   try {
@@ -1750,6 +1754,7 @@ async function readBranch(name, sha) {
     ].filter(Boolean);
     if (f.fill !== undefined && (typeof f.fill?.name !== "string" || !Array.isArray(f.fill?.rows) || typeof f.fill?.trace !== "string")) bad.push("fill");
     if (bad.length) return { problem: { where: f.branch ?? name, message: `review.json has no good ${bad.join(", ")}.` } };
+    if (!isTemplate(f)) return { other: true };
     const missing = [];
     const paths = {}; // key -> the file in the branch
     const key = (rel) => {
@@ -2193,7 +2198,7 @@ function thumbOf(branch) {
 let listed = "";
 function drawList(archived) {
   const read = readPosts();
-  const all = [...branches.values()].map((b) => rowOf(b.item, read)).filter((r) => !r.deleted);
+  const all = [...branches.values()].filter((b) => !b.item.other).map((b) => rowOf(b.item, read)).filter((r) => !r.deleted);
   all.sort((x, y) => (Date.parse(y.updated) || Infinity) - (Date.parse(x.updated) || Infinity) || 0);
   const rows = all.filter((r) => !!r.archived === archived);
   const unread = all.filter((r) => !r.archived && r.state === "Unread").length;
@@ -2269,7 +2274,7 @@ function notHere(branch, deleted) {
       { class: "lost" },
       h("h1", { class: "name" }, deleted ? "This review was deleted" : "This review is not here"),
       h("p", { class: "branch" }, h("code", {}, branch)),
-      h("p", {}, deleted ? "It is marked as deleted. Its files are still in adscn." : "The branch is not in adscn. It goes when a review ships or is taken down."),
+      h("p", {}, deleted ? "It is marked as deleted. Its files are still in adscn." : refs.has(branch) ? "It is not a template." : "The branch is not in adscn. It goes when a review ships or is taken down."),
       deleted ? h("button", { type: "button", class: "quiet", onclick: () => setMark(branch, "deleted", false) }, "Restore") : null,
     ),
   );
@@ -2287,7 +2292,7 @@ async function drawOpen(branch) {
   const item = branches.get(branch)?.item;
   const updated = item?.run?.updated ?? "";
   const deleted = !!item && !!marked(branch, "deleted", updated);
-  if (!item || deleted) {
+  if (!item || item.other || deleted) {
     if (opened?.branch !== branch || opened.json !== (deleted ? "deleted" : "missing")) notHere(branch, deleted);
     return;
   }
