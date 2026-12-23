@@ -6,7 +6,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/UR9CHjyC3KvpzAW11J412cM4FOpyGnk2GNLej18Ot0='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MK6TaIbxhmd6FR3PrJGnIaDHFmqaZJX/mTNThaescxk='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
@@ -687,7 +687,7 @@ button {
 }
 
 /* The phone page on top of inbox.css: the list, the open review, the comments
-   and the tokens. Every size is a step of 4; type is 32 in the list, 22, 15,
+   and the tokens. Every size is a step of 4; type is 40 to 88 in the list, 22, 15,
    13 and mono 12 or 11, as in taste.md. */
 [hidden] {
   display: none !important;
@@ -739,7 +739,10 @@ button {
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
 }
 [data-view="list"] {
-  max-width: 1024px;
+  /* The column is as wide as an ad that leaves room for its name. */
+  --ad: min(100vw - 32px, (100vh - 208px) * 16 / 9);
+  --ad: min(100vw - 32px, (100svh - 208px) * 16 / 9);
+  max-width: calc(max(var(--ad), 720px) + 32px);
 }
 [data-view="open"] .foot,
 [data-view="open"] .top {
@@ -795,81 +798,86 @@ button {
   color: var(--taste-ink-faint);
 }
 
-/* The list: a review is its picture, its name and when it posted. A dot says
-   it is unread, a dim name that it is answered. */
+/* The list: each review is its ad, playing, as big as the screen allows, and
+   under it a very large name and when it posted. A dot says it is unread. */
 .rows {
   display: grid;
-  gap: 24px;
-  margin: 16px 0 0;
+  gap: 72px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 .row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  position: relative;
 }
 .row-open {
-  flex: 1;
-  min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
-  align-items: center;
-  gap: 32px;
+  gap: 16px;
   color: var(--taste-ink-soft);
   text-decoration: none;
 }
 .row-pic {
   isolation: isolate;
+  position: relative;
   aspect-ratio: 16 / 9;
-  border-radius: var(--taste-radius-inner);
+  border-radius: var(--taste-radius);
   background: var(--taste-panel);
   overflow: hidden;
   /* A picture as dark as the page still has a shape. */
   outline: 1px solid rgba(255, 255, 255, 0.08);
   outline-offset: -1px;
 }
-.row-pic img {
-  position: relative;
+.row-pic :is(img, video) {
+  position: absolute;
   z-index: -1;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 35%;
+}
+.row-pic video {
+  opacity: 0;
+  transition: opacity 300ms var(--taste-ease);
+}
+.row-pic video.on {
+  opacity: 1;
 }
 .row-words {
   position: relative;
-  min-width: 0;
-  display: grid;
-  gap: 8px;
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+  padding-right: 112px;
 }
 .row-project {
-  font-size: 32px;
-  line-height: 40px;
-  letter-spacing: -0.02em;
+  min-width: 0;
+  font-size: clamp(40px, 6vw, 88px);
+  line-height: 1;
+  letter-spacing: -0.045em;
   font-weight: 500;
   color: var(--taste-ink);
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .row-project::first-letter {
   text-transform: uppercase;
 }
-.row[data-state="answered"] .row-project {
-  color: var(--taste-ink-soft);
-}
-.row[data-state="unread"] .row-words::before {
-  content: "";
-  position: absolute;
-  left: -20px;
-  top: 16px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--taste-ink);
-}
 .row-date {
+  flex: none;
   font-size: 15px;
   line-height: 24px;
+}
+.row[data-state="unread"] .row-date::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--taste-ink);
+  vertical-align: 1px;
 }
 .unseen {
   position: absolute;
@@ -879,7 +887,14 @@ button {
   clip-path: inset(50%);
 }
 .row-do {
+  position: absolute;
+  right: -12px;
+  bottom: 0;
   display: flex;
+}
+.row-do svg {
+  width: 22px;
+  height: 22px;
 }
 
 /* The open review: one row on top, then the videos as big as the screen
@@ -1360,34 +1375,16 @@ button {
     gap: 8px;
   }
   .rows {
-    gap: 32px;
+    gap: 48px;
   }
-  .row {
-    position: relative;
-  }
-  .row-open {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+  /* Edge to edge. */
+  .row-pic {
+    margin: 0 -16px;
+    border-radius: 0;
   }
   .row-words {
-    gap: 0;
-    padding-right: 96px;
-  }
-  .row-project {
-    font-size: 22px;
-    line-height: 28px;
-  }
-  .row[data-state="unread"] .row-words {
-    padding-left: 16px;
-  }
-  .row[data-state="unread"] .row-words::before {
-    left: 0;
-    top: 10px;
-  }
-  .row-do {
-    position: absolute;
-    right: -12px;
-    bottom: 4px;
+    flex-direction: column;
+    gap: 8px;
   }
   .back-title {
     font-size: 13px;
@@ -1608,15 +1605,18 @@ const blobs = new Map(); // key -> Promise<url>
 const ready = new Map(); // key -> url
 const keyOf = new WeakMap(); // video -> key, so a comment can name its file
 const frameTime = new WeakMap(); // video -> the time of the frame it shows
+async function fileOfKey(key) {
+  const [, sha, ext] = key.match(/^gh:([0-9a-f]+)\.(\w+)$/) ?? [];
+  return new Blob([await (await gh(`git/blobs/${sha}`, RAW, 0)).arrayBuffer()], { type: MIME[ext] ?? "application/octet-stream" });
+}
 function resolve(key) {
   if (!blobs.has(key)) {
-    const [, sha, ext] = key.match(/^gh:([0-9a-f]+)\.(\w+)$/) ?? [];
-    const p = gh(`git/blobs/${sha}`, RAW, 0)
-      .then((r) => r.arrayBuffer())
+    // The ad that played in the list is here already.
+    const p = (films.get(key) ?? fileOfKey(key))
       .then((b) => {
         // Shut while it came: nothing holds it any more.
         if (blobs.get(key) !== p) throw new Error("dropped");
-        const url = URL.createObjectURL(new Blob([b], { type: MIME[ext] ?? "application/octet-stream" }));
+        const url = URL.createObjectURL(b);
         ready.set(key, url);
         return url;
       });
@@ -2040,7 +2040,10 @@ async function makeThumb(branch) {
     for (const b of Object.keys(readThumbs())) if (refs && !refs.has(b)) delete thumbs[b];
     thumbs[branch] = { key, url: best.url };
     store.set(THUMBS, JSON.stringify(thumbs));
-    for (const el of list.querySelectorAll(".row-pic")) if (el.dataset.branch === branch) el.replaceChildren(h("img", { src: best.url, alt: "" }));
+    for (const el of list.querySelectorAll(".row-pic")) if (el.dataset.branch === branch) {
+      el.querySelector("img:not(.on)")?.remove();
+      el.prepend(h("img", { src: best.url, alt: "" }));
+    }
   } finally {
     making.delete(branch);
     thumbsOn--;
@@ -2057,6 +2060,84 @@ const nearRow = new IntersectionObserver(
   },
   { rootMargin: "300px 0px" },
 );
+// The ads play in the list: each row on screen loops its whole ad, the wide
+// format first. The picture stands until it plays, and where there is no ad
+// the still itself comes, sharp. The last few stay in memory.
+const films = new Map(); // key -> Promise<Blob>
+const FILMS = 6;
+const onScreen = new Set(); // the row-pics that play
+function adOf(run) {
+  const by = (which) => WIDE_FIRST.map((r) => run.formats?.find((f) => f.ratio === r)?.[which]).find(Boolean);
+  const still = run.candidates?.find((c) => c.still);
+  return by("ours") ?? by("reference") ?? run.candidates?.find((c) => c.src && !c.still)?.src ?? still?.src ?? "";
+}
+async function playRow(el) {
+  const run = branches.get(el.dataset.branch)?.item.run;
+  const key = run && adOf(run);
+  if (!key) return;
+  const v = el.querySelector("video");
+  if (v) return void v.play().catch(() => {});
+  if (el.dataset.ad === key) return;
+  el.dataset.ad = key;
+  try {
+    // A row that only flies past is not fetched.
+    if (!films.has(key)) await pause(200);
+    if (!onScreen.has(el)) return stopRow(el);
+    const p = films.get(key) ?? fileOfKey(key);
+    films.delete(key);
+    films.set(key, p);
+    p.catch(() => films.delete(key));
+    for (const k of films.keys()) if (films.size > FILMS) films.delete(k);
+    const url = URL.createObjectURL(await p);
+    if (!onScreen.has(el)) return stopRow(el, url);
+    if (!/\.(mp4|m4v|mov|webm)$/.test(key)) return void el.append(h("img", { class: "on", src: url, alt: "" }));
+    const film = h("video", { muted: "", loop: "", playsinline: "", preload: "auto", "aria-hidden": "true" });
+    film.muted = true;
+    film.disablePictureInPicture = true;
+    film.addEventListener("playing", () => film.classList.add("on"), { once: true });
+    film.src = url;
+    el.append(film);
+    film.play().catch(() => {});
+  } catch {
+    delete el.dataset.ad;
+  }
+}
+// Off the screen it goes, so a long list holds a few videos and no more.
+function stopRow(el, url) {
+  const m = el.querySelector("video, img.on");
+  if (m || url) URL.revokeObjectURL(url ?? m.src);
+  m?.pause?.();
+  m?.remove();
+  delete el.dataset.ad;
+}
+const rowShows = new IntersectionObserver(
+  (entries) => {
+    for (const { target: el, isIntersecting } of entries) {
+      if (isIntersecting) onScreen.add(el), playRow(el);
+      else if (onScreen.delete(el)) stopRow(el);
+    }
+  },
+  { rootMargin: "30% 0px" },
+);
+// A row drawn again keeps its picture, and its ad plays on.
+const pics = new Map(); // branch -> { key, el }
+function picOf(branch) {
+  const run = branches.get(branch)?.item.run;
+  const key = run ? `${thumbKey(run)} ${adOf(run)}` : "";
+  const had = pics.get(branch);
+  if (had?.key === key) return had.el;
+  if (had) dropPic(branch);
+  const el = thumbOf(branch);
+  pics.set(branch, { key, el });
+  if (key) rowShows.observe(el);
+  return el;
+}
+function dropPic(branch) {
+  const { el } = pics.get(branch);
+  rowShows.unobserve(el);
+  if (onScreen.delete(el)) stopRow(el);
+  pics.delete(branch);
+}
 function thumbOf(branch) {
   const run = branches.get(branch)?.item.run;
   const el = h("span", { class: "row-pic", "data-branch": branch });
@@ -2090,7 +2171,7 @@ function drawList(archived) {
         h(
           "a",
           { class: "row-open", href: linkTo(r.branch) },
-          thumbOf(r.branch),
+          picOf(r.branch),
           h(
             "span",
             { class: "row-words" },
@@ -2108,6 +2189,9 @@ function drawList(archived) {
       ),
     ),
   );
+  for (const b of [...pics.keys()]) if (!rows.some((r) => r.branch === b)) dropPic(b);
+  // A video that was moved stopped.
+  for (const el of onScreen) playRow(el);
   empty.textContent = archived ? "Nothing archived." : "Nothing in the inbox.";
   empty.hidden = rows.length > 0 || !refs;
 }
@@ -3586,7 +3670,8 @@ function player(formats, beats, late) {
   const fps = beats?.fps ?? 30;
   const items = beats?.items ?? [];
   let total = items.length ? items[items.length - 1].to : 0;
-  let fmt = formats[0];
+  // The format the reference came in first: there the two stand side by side.
+  let fmt = formats.find((f) => f.reference && f.ours) ?? formats[0];
   let beat = null; // index of the looped beat
   let playing = true;
   let visible = false;
