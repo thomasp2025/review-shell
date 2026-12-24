@@ -6,7 +6,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-v0s/j7cmc9oM0hq1Ntr1wuS7VbMURYObCkBIpThFrss='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+8fz4byd8kUQ/Z7kQF8w0vSkUE353E3HijjraacjfO4='; connect-src https://api.github.com; img-src data: blob:; media-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0a0b" />
@@ -945,6 +945,9 @@ button {
   align-items: center;
   gap: 8px;
 }
+.acts > span:empty {
+  display: none;
+}
 .acts .icon[aria-pressed="true"] {
   background: var(--taste-ink);
   color: var(--taste-ground);
@@ -983,11 +986,7 @@ button {
 .open .pane:last-child {
   cursor: crosshair;
 }
-/* Fix, and the bar it opens. */
-.tools {
-  display: flex;
-  justify-content: center;
-}
+/* Fix, in the top right corner. */
 .tool {
   flex: 1;
   display: flex;
@@ -1004,7 +1003,7 @@ button {
   font-weight: 500;
   white-space: nowrap;
 }
-.tools .tool {
+.tool.fix-open {
   flex: none;
   padding: 0 20px 0 14px;
   color: var(--taste-ink-body);
@@ -1250,7 +1249,7 @@ button {
 .fixing :is(.flags, .thread) {
   visibility: hidden;
 }
-.fixing :is(.strip, .tools) {
+.fixing .strip {
   display: none;
 }
 .fix {
@@ -1303,9 +1302,41 @@ button {
 .fix-row input {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: 36px;
   margin: 0;
-  accent-color: var(--taste-ink);
+  -webkit-appearance: none;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+  --a: calc(8px + (100% - 16px) * var(--from, 0));
+  --b: calc(8px + (100% - 16px) * var(--to, 0));
+  --line: linear-gradient(90deg, var(--taste-selected) var(--a), var(--taste-ink) var(--a) var(--b), var(--taste-selected) var(--b));
+}
+.fix-row input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.fix-row input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.fix-row input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 8px;
+  background: var(--taste-ink);
+}
+.fix-row input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--taste-ink);
 }
 .fix textarea {
   flex: 1;
@@ -1340,12 +1371,15 @@ button {
 .fix-clip:empty {
   display: none;
 }
-.fix-clip video {
+.fix-clip :is(video, .fix-wait) {
   display: block;
   width: 112px;
   height: 68px;
   border-radius: var(--taste-radius-control);
   object-fit: cover;
+}
+.fix-wait {
+  background: var(--taste-track);
 }
 .tape-time {
   font-family: var(--taste-mono);
@@ -1567,6 +1601,13 @@ button {
 
 /* On a phone the picture has the width, and the note its own row. */
 @media (max-width: 720px) {
+  .tool.fix-open {
+    width: 44px;
+    padding: 0;
+  }
+  .fix-open span {
+    display: none;
+  }
   .top {
     gap: 8px;
   }
@@ -2820,8 +2861,10 @@ async function drawThread(o, run) {
   if (control && !o.flags) {
     o.flags = h("div", { class: "flags" });
     player.append(o.flags);
-    // In plain sight under the strip.
-    player.querySelector(".strip").after(h("div", { class: "tools" }, wordButton("fix", "Fix", "Fix (F)", () => openFix())));
+    // In the top right corner.
+    const fix = wordButton("fix", "Fix", "Fix (F)", () => openFix());
+    fix.classList.add("fix-open");
+    o.acts.append(fix);
     // The strip changes size with the window, and has its length once a video
     // is read.
     o.sized = new ResizeObserver(() => placeFlags(o));
@@ -3095,7 +3138,17 @@ function write(o, d) {
   const now = new Date();
   const id = `${now.toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-")}-${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`;
   const label = h("span", { class: "fix-frame" });
-  const slider = h("input", { type: "range", "aria-label": "Frame", oninput: () => toFrame(+slider.value), onpointerup: () => draft?.words.focus({ preventScroll: true }) });
+  const slider = h("input", {
+    type: "range",
+    "aria-label": "Frame",
+    oninput: () => (draft?.clip || draft?.clipping ? toEnd(+slider.value) : toFrame(+slider.value)),
+    onchange: () => cutClip(),
+    // Taken while it records, it stops under the hand.
+    onpointerdown: () => {
+      if (draft?.clipping) toEnd(+slider.value);
+      addEventListener("pointerup", () => (cutClip(), draft?.words.focus({ preventScroll: true })), { once: true });
+    },
+  });
   const words = h("textarea", { rows: "2", maxlength: "2000", placeholder: "Drag over the template, then say how to fix it", "aria-label": "What to fix", oninput: () => stopEar() });
   // As in the triage tool: Enter sends, Shift and Enter is a new line.
   words.addEventListener("keydown", (e) => {
@@ -3119,7 +3172,7 @@ function write(o, d) {
   );
   draft = { ...d, o, id, form, label, slider, words, film, tape, mic, says, cancel, send, clip: null, clipping: null, ear: null };
   o.card.querySelector(".player").classList.add("fixing");
-  o.card.querySelector(".tools").after(form);
+  o.card.querySelector(".strip").after(form);
   drawBar();
   words.focus({ preventScroll: true });
   form.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -3131,11 +3184,11 @@ function drawBar() {
   d.slider.hidden = most <= least;
   d.slider.min = least;
   d.slider.max = most;
-  d.slider.value = d.frame ?? 0;
-  d.slider.disabled = !!(d.clip || d.clipping);
-  d.label.textContent = d.clip && d.frame != null ? `${clockOf(d.frame / FPS)} to ${clockOf((d.clip.end ?? d.frame) / FPS)}` : d.slider.hidden ? "" : `Frame ${d.frame} of ${most}`;
+  d.slider.disabled = !!d.clip?.past;
+  drawFrame(d.clip ? (d.clip.end ?? d.frame) : d.frame);
   d.film.replaceChildren();
-  if (d.clip) {
+  if (d.clip && !d.clip.url) d.film.append(h("span", { class: "fix-wait" }));
+  if (d.clip?.url) {
     const v = h("video", { src: d.clip.url, muted: "", loop: "", autoplay: "", playsinline: "", "aria-label": "The recording" });
     v.muted = true;
     d.film.append(v);
@@ -3153,9 +3206,22 @@ function drawBar() {
   d.mic.append(h("span", {}, d.ear ? "Listening" : "Speak"));
   d.send.disabled = !!d.clipping;
 }
+// The slider and the words beside it: one frame, or with a recording the frame
+// it begins at and the one it goes to.
+function drawFrame(f) {
+  const d = draft;
+  const [least, most] = d.span ?? [0, 0];
+  const taped = !!(d.clip || d.clipping);
+  const at = (x) => (most > least ? Math.max(0, Math.min(1, (x - least) / (most - least))) : 0);
+  d.slider.value = f ?? 0;
+  d.slider.style.setProperty("--from", taped ? at(Math.min(d.frame, f)) : 0);
+  d.slider.style.setProperty("--to", taped ? at(Math.max(d.frame, f)) : at(f));
+  d.label.textContent = f == null || d.slider.hidden ? "" : taped ? `Frame ${d.frame} to ${f}` : `Frame ${f} of ${most}`;
+}
 function dropClip() {
   if (!draft?.clip) return;
-  URL.revokeObjectURL(draft.clip.url);
+  draft.clip.off?.();
+  if (draft.clip.url) URL.revokeObjectURL(draft.clip.url);
   draft.clip = null;
 }
 // Shuts the bar. What played before it plays again.
@@ -3253,6 +3319,10 @@ async function saveComment(o) {
     drawBar();
     d.says.textContent = why;
   };
+  // An end picked on the slider: its recording may still be on its way.
+  cutClip();
+  await d.clip?.ready;
+  if (draft !== d) return;
   // The pixels as they stand, or as they stood when the recording began.
   const shot = d.shot ?? (await shoot(d).catch(() => null));
   if (draft !== d) return;
@@ -3526,7 +3596,8 @@ function toFrame(f) {
   const { control } = sides() ?? {};
   if (!d?.main || !control) return;
   d.frame = f;
-  d.label.textContent = `Frame ${f} of ${d.span[1]}`;
+  d.shot = null;
+  drawFrame(f);
   control.scrub(d.main, (f + 0.5) / FPS);
 }
 
@@ -3577,7 +3648,8 @@ const CLIPS = [
 const clipType = () => (globalThis.MediaRecorder && HTMLCanvasElement.prototype.captureStream ? CLIPS.find(([t]) => MediaRecorder.isTypeSupported(t)) : null);
 
 // One picture, or the box in it, as it plays: a canvas and what records it.
-function reel({ el, m }, type) {
+// With another video to read, that one plays in its place.
+function reel({ el, m }, type, other = null) {
   const part = box ?? { x: 0, y: 0, width: 1, height: 1 };
   const b = pixels(m, part);
   const scale = Math.min(1, CLIP_PIXELS / Math.max(b.width, b.height));
@@ -3587,9 +3659,9 @@ function reel({ el, m }, type) {
   const c = canvas.getContext("2d");
   const paint = () => {
     // In a stack of picks another one is on with each beat.
-    const now = media(el)[0];
+    const now = other ?? media(el)[0];
     if (!now || !sizeOf(now)[0]) return;
-    const p = now === m ? b : pixels(now, part);
+    const p = now === m || other ? b : pixels(now, part);
     c.drawImage(now, p.x, p.y, p.width, p.height, 0, 0, canvas.width, canvas.height);
   };
   paint();
@@ -3601,7 +3673,8 @@ function reel({ el, m }, type) {
 }
 
 // Plays the review and records both pictures until Space, the button or
-// CLIP_STOP. The pixels of the first frame go with it.
+// CLIP_STOP. The pixels of the first frame go with it. The slider goes along,
+// and takes over when it is moved: see toEnd.
 async function clip() {
   const d = draft;
   const type = clipType();
@@ -3613,12 +3686,22 @@ async function clip() {
   }
   let gone = false;
   let reels = [];
-  d.clipping = {
+  let raf = 0;
+  let past = false; // in a stack of picks, it went on to the next one
+  const live = (on) => {
+    sides()?.control.stage.classList.toggle("taping", on);
+    for (const el of openView.querySelectorAll(".marks")) el.classList.toggle("on", on);
+  };
+  const mine = {
     stop(drop = false) {
       gone ||= drop;
+      cancelAnimationFrame(raf);
+      live(false);
       for (const x of reels) if (x.rec.state === "recording") x.rec.stop();
     },
   };
+  d.clipping = mine;
+  d.slider.disabled = true;
   const shot = await shoot(d).catch(() => null);
   const s = sides();
   if (draft !== d || gone || !shot || !s?.ours) {
@@ -3627,18 +3710,16 @@ async function clip() {
     return;
   }
   reels = [s.ours, s.ref].filter(isFilm).map((x) => reel(x, type));
-  const live = (on) => {
-    s.control.stage.classList.toggle("taping", on);
-    for (const el of openView.querySelectorAll(".marks")) el.classList.toggle("on", on);
-  };
+  d.shot = shot;
   live(true);
   drawBar();
   for (const x of reels) x.rec.start(500);
   s.control.play();
   const began = performance.now();
-  let raf = 0;
   const frame = () => {
     for (const x of reels) x.paint();
+    if (media(s.ours.el)[0] !== s.ours.m) past = d.slider.disabled = true;
+    else if (!s.ours.m.seeking) drawFrame(Math.min(Math.floor(s.ours.m.currentTime * FPS + 0.001), d.span[1]));
     const t = (performance.now() - began) / 1000;
     const time = d.tape.querySelector(".tape-time");
     if (time) time.textContent = clockOf(t);
@@ -3647,18 +3728,101 @@ async function clip() {
   };
   raf = requestAnimationFrame(frame);
   const [main, reference] = await Promise.all(reels.map((x) => x.done));
-  cancelAnimationFrame(raf);
+  // The slider has it now, or the comment is gone.
+  if (draft !== d || d.clipping !== mine) return;
   s.control.pause();
-  live(false);
   const end = s.ours.m.isConnected ? await settle(s.ours.m) : null;
+  if (draft !== d || d.clipping !== mine) return;
   d.clipping = null;
-  if (draft !== d) return;
   if (!gone && main.size) {
-    d.shot = shot;
-    d.clip = { main, reference: reference?.size ? reference : null, ext: type[1], url: URL.createObjectURL(main), end };
+    d.clip = { main, reference: reference?.size ? reference : null, ext: type[1], url: URL.createObjectURL(main), end, past };
   } else toFrame(d.frame);
   drawBar();
   d.words.focus({ preventScroll: true });
+}
+
+// The slider with a recording: it picks the frame the recording goes to, so
+// nobody has to sit through it. The videos show that frame.
+function toEnd(f) {
+  const d = draft;
+  const { control } = sides() ?? {};
+  if (!d?.shot || d.saving || !control) return;
+  const end = Math.max(d.frame, Math.min(f, d.span[1], d.frame + CLIP_STOP * FPS - 1));
+  d.clipping?.stop(true);
+  d.clipping = null;
+  if (d.clip?.end !== end || !d.clip.main) {
+    dropClip();
+    d.clip = { end };
+  }
+  control.pause();
+  control.scrub(d.main, (end + 0.5) / FPS);
+  drawBar();
+}
+// Then the recording is made, out of sight, while the note is written: two
+// more players of the same files go from the first frame to the last.
+function cutClip() {
+  const c = draft?.clip;
+  if (c && !c.main && !c.ready) c.ready = cut(draft, c).catch(() => {});
+}
+async function cut(d, c) {
+  const type = clipType();
+  const s = sides();
+  let off = false;
+  const players = [s.ours, s.ref].filter(isFilm).map((x, i) => {
+    const v = h("video", { muted: "", playsinline: "", preload: "auto", src: x.m.currentSrc || x.m.src });
+    v.muted = true;
+    return { v, from: i ? d.shot.reference.frame : d.frame, span: s.control.span(x.m), tape: reel(x, type, v) };
+  });
+  const [main, reference] = players;
+  // A candidate has its own time, and the reference loops beside it.
+  const own = reference && reference.from !== main.from;
+  const end = () => {
+    for (const p of players) {
+      p.v.pause();
+      if (p.tape.rec.state === "recording") p.tape.rec.stop();
+    }
+  };
+  c.off = () => ((off = true), end());
+  try {
+    await Promise.all(players.map((p) => standing(p.v, (p.from + 0.5) / FPS)));
+    if (off) return;
+    for (const p of players) p.tape.paint();
+    for (const p of players) p.tape.rec.start(500);
+    await Promise.all(players.map((p) => p.v.play()));
+    const late = performance.now() + ((c.end - d.frame) / FPS) * 2000 + 5000;
+    await new Promise((go) => {
+      const step = () => {
+        const f = main.v.currentTime * FPS;
+        if (off || main.v.ended || f >= c.end + 1 || performance.now() > late) return go();
+        if (own && (reference.v.ended || reference.v.currentTime * FPS >= reference.span[1] + 1)) {
+          reference.v.currentTime = (reference.span[0] + 0.5) / FPS;
+          reference.v.play().catch(() => {});
+        } else if (reference && !own && !reference.v.seeking && Math.abs(reference.v.currentTime - main.v.currentTime) > 0.12) reference.v.currentTime = main.v.currentTime;
+        for (const p of players) p.tape.paint();
+        requestAnimationFrame(step);
+      };
+      step();
+    });
+    end();
+    const [a, b] = await Promise.all(players.map((p) => p.tape.done));
+    if (off || !a.size) return;
+    Object.assign(c, { main: a, reference: b?.size ? b : null, ext: type[1], url: URL.createObjectURL(a) });
+    if (draft === d && d.clip === c && !d.saving) drawBar();
+  } finally {
+    end();
+    for (const p of players) p.v.removeAttribute("src"), p.v.load();
+  }
+}
+// A new player, standing at a time.
+function standing(v, t) {
+  return new Promise((go, no) => {
+    const late = setTimeout(() => no(new Error("no video")), 10000);
+    v.onerror = () => (clearTimeout(late), no(new Error("no video")));
+    v.onloadeddata = () => {
+      v.onseeked = () => (clearTimeout(late), go());
+      v.currentTime = t;
+    };
+  });
 }
 
 // The review inbox page. Reads /runs.json (npm run inbox) and draws one card
